@@ -12,6 +12,7 @@
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
+    <PackageReference Include="YamlDotNet" />
   </ItemGroup>
 
   <!-- NoBuild=true is essential: without it the nswag CLI builds the project, which runs
