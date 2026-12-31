@@ -1,21 +1,21 @@
 <Project>
   <ItemGroup>
     <PackageVersion Include="MinVer" Version="8.0.0" />
-    <PackageVersion Include="Microsoft.OpenApi" Version="3.11.0" />
+    <PackageVersion Include="Microsoft.OpenApi" Version="3.11.1" />
     <PackageVersion Include="Microsoft.OpenApi.YamlReader" Version="3.10.2" />
-    <PackageVersion Include="NJsonSchema" Version="11.6.1" />
-    <PackageVersion Include="Scriban" Version="7.5.3" />
+    <PackageVersion Include="NJsonSchema" Version="11.6.2" />
+    <PackageVersion Include="Scriban" Version="7.7.0" />
     <PackageVersion Include="System.CommandLine" Version="2.0.14" />
-    <PackageVersion Include="Microsoft.Extensions.Http" Version="10.0.14" />
-    <PackageVersion Include="Microsoft.Extensions.Configuration" Version="10.0.14" />
-    <PackageVersion Include="Microsoft.Extensions.Configuration.Json" Version="10.0.14" />
-    <PackageVersion Include="Microsoft.Extensions.Configuration.EnvironmentVariables" Version="10.0.14" />
-    <PackageVersion Include="MSTest.TestFramework" Version="4.5.2" />
-    <PackageVersion Include="MSTest.TestAdapter" Version="4.5.2" />
-    <PackageVersion Include="MSTest.Analyzers" Version="4.5.2" />
-    <PackageVersion Include="xunit.v3" Version="4.0.2" />
-    <PackageVersion Include="xunit.v3.extensibility.core" Version="4.0.2" />
-    <PackageVersion Include="xunit.v3.assert" Version="4.0.2" />
+    <PackageVersion Include="Microsoft.Extensions.Http" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.Extensions.Configuration" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.Extensions.Configuration.Json" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.Extensions.Configuration.EnvironmentVariables" Version="10.0.16" />
+    <PackageVersion Include="MSTest.TestFramework" Version="4.5.3" />
+    <PackageVersion Include="MSTest.TestAdapter" Version="4.5.3" />
+    <PackageVersion Include="MSTest.Analyzers" Version="4.5.3" />
+    <PackageVersion Include="xunit.v3" Version="4.0.4" />
+    <PackageVersion Include="xunit.v3.extensibility.core" Version="4.0.4" />
+    <PackageVersion Include="xunit.v3.assert" Version="4.0.4" />
     <!-- NUnit and NUnit3TestAdapter version independently: framework on 5.x, adapter on 6.x,
          unlike the MSTest trio, which moves in lockstep. See [one-package] in the NUnit framework
          pack plan: PackageVersionCouplingTests must check each against its own pin, not against
@@ -25,16 +25,16 @@
          and the generated nunit-class.scriban output still compiles and passes under it (the full
          Golden suite, 72 cases). Worth re-measuring on the next NUnit major rather than assuming,
          because the adapter's name pins it to a generation it has already outlived twice. -->
-    <PackageVersion Include="NUnit" Version="5.0.0" />
-    <PackageVersion Include="NUnit3TestAdapter" Version="6.3.1" />
-    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.11.0" />
+    <PackageVersion Include="NUnit" Version="5.1.0" />
+    <PackageVersion Include="NUnit3TestAdapter" Version="6.4.0" />
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
     <PackageVersion Include="Shouldly" Version="4.3.0" />
   </ItemGroup>
 
   <!-- samples/ only. These are fixtures for the acceptance run and the round-trip corpus;
        nothing here is in the dependency closure of InTest.Cli or InTest.Runtime. -->
   <ItemGroup>
-    <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.14" />
+    <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" />
     <!-- Held at 10.0.11 deliberately: it is coupled to Swashbuckle.AspNetCore, and Dependabot
          cannot see the coupling. The build-time document generator loads the sample API's own
          assemblies to introspect it, so the Microsoft.OpenApi version its tool demands must match
@@ -63,11 +63,22 @@
     <PackageVersion Include="Swashbuckle.AspNetCore" Version="10.3.1" />
     <PackageVersion Include="NSwag.AspNetCore" Version="14.7.1" />
     <PackageVersion Include="NSwag.MSBuild" Version="14.7.1" />
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.14" />
-    <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.14" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.16" />
     <!-- Duende requires a paid licence for PRODUCTION use only; development, testing and
          personal projects are free. This is a test fixture and is never in the closure of
          a shipped InTest package. See samples/README.md. -->
-    <PackageVersion Include="Duende.IdentityServer" Version="8.0.10" />
+    <PackageVersion Include="Duende.IdentityServer" Version="8.1.0" />
+    <!-- Transitive pin for GHSA-r5w3-c3gf-w53h (high): NSwag.AspNetCore, via NJsonSchema.Yaml,
+         resolves YamlDotNet 16.3.0. Needs the matching PackageReference in
+         samples/Inventory.Api or it has no effect. Remove both once NSwag resolves a fixed
+         version on its own (check with `dotnet nuget why`). -->
+    <PackageVersion Include="YamlDotNet" Version="18.1.2" />
+    <!-- Transitive pin for GHSA-jhxf-6qff-p2jg (high): Microsoft.IdentityModel.Tokens, dragged in
+         by Microsoft.AspNetCore.Authentication.JwtBearer (samples/Orders.Api) and by
+         Duende.IdentityServer (samples/Identity.Server), resolves Microsoft.Bcl.Cryptography
+         10.0.2. Needs the matching PackageReference in both projects. Remove all three once
+         those parents resolve a fixed version on their own. -->
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
   </ItemGroup>
 </Project>

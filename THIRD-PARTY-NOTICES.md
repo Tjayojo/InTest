@@ -36,7 +36,7 @@ and are not listed below because they never ship in any published package.
 These assemblies are copied into `InTest.Cli`'s `.nupkg` and redistributed in binary form with
 every install of the tool.
 
-### Microsoft.OpenApi 3.10.2 (MIT)
+### Microsoft.OpenApi 3.11.1 (MIT)
 
 > © Microsoft Corporation. All rights reserved.
 
@@ -44,11 +44,11 @@ every install of the tool.
 
 > © Microsoft Corporation. All rights reserved.
 
-### NJsonSchema 11.6.1 (MIT)
+### NJsonSchema 11.6.2 (MIT)
 
 > Copyright © Rico Suter, 2025
 
-### NJsonSchema.Annotations 11.6.1 (MIT) — transitive dependency of NJsonSchema
+### NJsonSchema.Annotations 11.6.2 (MIT) — transitive dependency of NJsonSchema
 
 > Copyright © Rico Suter, 2025
 
@@ -60,7 +60,7 @@ every install of the tool.
 
 > Copyright © James Newton-King 2008
 
-### Scriban 7.2.6 (BSD-2-Clause)
+### Scriban 7.7.0 (BSD-2-Clause)
 
 > Copyright (c) Alexandre Mutel. All rights reserved.
 
@@ -77,11 +77,11 @@ below.
 
 | Package | Version | Licence | Copyright |
 |---|---|---|---|
-| Microsoft.Extensions.Http | 10.0.11 | MIT | © Microsoft Corporation. All rights reserved. |
-| Microsoft.Extensions.Configuration | 10.0.11 | MIT | © Microsoft Corporation. All rights reserved. |
-| Microsoft.Extensions.Configuration.Json | 10.0.11 | MIT | © Microsoft Corporation. All rights reserved. |
-| Microsoft.Extensions.Configuration.EnvironmentVariables | 10.0.11 | MIT | © Microsoft Corporation. All rights reserved. |
-| NJsonSchema | 11.6.1 | MIT | Copyright © Rico Suter, 2025 |
+| Microsoft.Extensions.Http | 10.0.16 | MIT | © Microsoft Corporation. All rights reserved. |
+| Microsoft.Extensions.Configuration | 10.0.16 | MIT | © Microsoft Corporation. All rights reserved. |
+| Microsoft.Extensions.Configuration.Json | 10.0.16 | MIT | © Microsoft Corporation. All rights reserved. |
+| Microsoft.Extensions.Configuration.EnvironmentVariables | 10.0.16 | MIT | © Microsoft Corporation. All rights reserved. |
+| NJsonSchema | 11.6.2 | MIT | Copyright © Rico Suter, 2025 |
 
 All five are MIT — see the licence text below.
 
@@ -98,7 +98,7 @@ NUnit adapter of their own against `InTest.Runtime` directly never receives this
 
 | Package | Version | Licence | Copyright |
 |---|---|---|---|
-| MSTest.TestFramework | 4.3.3 | MIT | © Microsoft Corporation. All rights reserved. |
+| MSTest.TestFramework | 4.5.3 | MIT | © Microsoft Corporation. All rights reserved. |
 
 MIT — see the licence text below.
 

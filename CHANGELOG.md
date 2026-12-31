@@ -10,6 +10,19 @@ goes in `Unreleased` and when it moves to a version heading.
 
 ## [Unreleased]
 
+### Changed
+
+- **The adapter packages' minimum test-framework versions moved.** `InTest.Runtime.MSTest` now
+  requires MSTest.TestFramework 4.5.3, `InTest.Runtime.xUnit` requires
+  xunit.v3.extensibility.core and xunit.v3.assert 4.0.4, and `InTest.Runtime.NUnit` requires NUnit
+  5.1.0. A freshly scaffolded project (`intest init`) pins the matching framework versions, plus
+  Microsoft.NET.Test.Sdk 18.13.0 and, under NUnit, NUnit3TestAdapter 6.4.0. `InTest.Runtime`'s own
+  floor moved to Microsoft.Extensions.* 10.0.16 and NJsonSchema 11.6.2. **Migration:** an existing
+  project restoring the new adapter gets the newer framework version transitively, but an explicit
+  older pin in its own `.csproj` must be raised. For MSTest and NUnit, NuGet reports a downgrade
+  (NU1605). For xUnit, an older `xunit.v3` pin restores with NU1608 constraint warnings; raise it
+  to 4.0.4.
+
 ### Fixed
 
 - **A generated xUnit or NUnit project with an NSwag client did not compile.** The NSwag calling
