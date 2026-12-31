@@ -11,12 +11,13 @@
         none     no findings and no open issue
         create   findings and no open issue
         update   the body is replaced
-        comment  the body is replaced and a comment names the findings that are new
-                 ([comment-on-new]: editing a body notifies nobody)
+        comment  the body is replaced and a comment names the findings that are new, or that
+                 changed from fixture to shipped ([comment-on-new]: editing a body notifies nobody)
         close    no findings and an open issue: comment that both refs are clean, then close
 
-    With no tag audited, release findings already listed in the open issue are carried over as they
-    were, so the issue cannot close over a release nobody re-checked.
+    With no tag audited, shipped release findings already listed in the open issue are carried over
+    as they were, so the issue cannot close over a release nobody re-checked. For the same reason an
+    open issue with no readable marker is updated, not closed, when no tag was audited.
 
     Any failure (a missing or malformed findings file, a failed `gh` read, an oversized body) ends
     the script non-zero before the issue is touched. The one tolerated failure is an advisory's
@@ -94,6 +95,8 @@ $existingBody = $ExistingIssueBody
 $hasIssue = [bool]$ExistingIssueBody
 if ($useGh) {
     $json = Invoke-Gh issue list --repo $Repo --label $label --state open --json 'number,body' --limit 1
+    # "No issues" is printed as `[]`; nothing at all is not an answer.
+    if (-not "$json".Trim()) { throw 'gh issue list printed nothing.' }
     $issue = @($json | ConvertFrom-Json) | Select-Object -First 1
     $number = $issue.number
     $existingBody = $issue.body
@@ -106,12 +109,18 @@ $previous = Read-AuditIssueMarker -Body $existingBody
 # Review Focus 4: with no tag audited, what the issue last said about the release cannot be
 # re-checked (failed checkout, or a release since deleted), so it is carried over, not dropped.
 # Dropping it would let a later clean `main` close the issue, and would reset FirstSeen.
-$carried = @(if (-not $TagName) { $previous | Where-Object { $_.OnTag } })
+$carried = @(if (-not $TagName) {
+        # Shipped only: [tag-only-fixture-is-noise] (Maintenance.psm1).
+        $previous | Where-Object { $_.OnTag -and $_.Classification -eq 'shipped' }
+    })
 foreach ($old in $carried) {
     $entry = $entries | Where-Object Key -CEQ $old.Key
     if ($entry) {
         $entry.OnTag = $true
-        if ($old.Classification -eq 'shipped') { $entry.Classification = 'shipped' }
+        $entry.Classification = 'shipped'
+        # The release's copy may be another version, or direct where `main`'s is transitive.
+        $entry.Versions = [string[]]@(@($entry.Versions) + @($old.Versions) | Sort-Object -Unique)
+        $entry.IsTransitive = $entry.IsTransitive -and $old.IsTransitive
     }
     else {
         $old.OnMain = $false
@@ -122,9 +131,17 @@ foreach ($old in $carried) {
 
 $now = [datetime]::UtcNow
 $firstSeen = @{}
-foreach ($old in $previous) { $firstSeen[$old.Key] = $old.FirstSeen }
+$wasClass = @{}
+foreach ($old in $previous) {
+    $firstSeen[$old.Key] = $old.FirstSeen
+    $wasClass[$old.Key] = $old.Classification
+}
 foreach ($entry in $entries) { $entry.FirstSeen = $firstSeen[$entry.Key] ?? $now }
-$new = @($entries | Where-Object { -not $firstSeen.ContainsKey($_.Key) })
+# Fixture turning shipped counts as new: it starts a response clock nobody was told about.
+$new = @($entries | Where-Object {
+        -not $firstSeen.ContainsKey($_.Key) -or
+        ($wasClass[$_.Key] -eq 'fixture' -and $_.Classification -eq 'shipped')
+    })
 
 $published = @{}
 $dates = @{}
@@ -158,7 +175,11 @@ if ($body.Length -gt 65536) {
 }
 
 $action = if ($entries.Count -eq 0) {
-    if (-not $hasIssue) { 'none' } else { 'close' }
+    # With no marker and no tag audited, what the issue said about the release is unknown, so it
+    # is rewritten (which gives it a marker) rather than closed.
+    if (-not $hasIssue) { 'none' }
+    elseif (-not $TagName -and $null -eq $previous) { 'update' }
+    else { 'close' }
 }
 elseif (-not $hasIssue) { 'create' }
 elseif ($new.Count -gt 0) { 'comment' }
@@ -166,7 +187,8 @@ else { 'update' }
 
 $comment = if ($action -eq 'comment') {
     (@('New since the last run:', '') + @($new | ForEach-Object {
-                "- ``$($_.Key)`` ($($_.Severity), $($_.Classification), $($_.State))"
+                "- ``$($_.Key)`` ($($_.Severity), $($_.Classification), $($_.State))" +
+                ($firstSeen.ContainsKey($_.Key) ? ', changed class from fixture to shipped' : '')
             })) -join "`n"
 }
 

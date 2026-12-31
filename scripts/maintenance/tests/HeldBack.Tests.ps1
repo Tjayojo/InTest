@@ -2,10 +2,11 @@
 
 # Tests for Format-HeldBackChecklist and scripts/ci/held-back-review.ps1. The script is run as a child
 # `pwsh -File` with -DryRun (no `gh` call) and -OutdatedJsonPath (no `dotnet` call), against a small
-# tree written into TestDrive.
+# tree written into TestDrive. The write path, without -DryRun, is run only through GhStub.ps1.
 
 BeforeAll {
     Import-Module (Join-Path $PSScriptRoot '..' 'Maintenance.psm1') -Force
+    . (Join-Path $PSScriptRoot 'GhStub.ps1')
 
     $script = Join-Path $PSScriptRoot '..' '..' 'ci' 'held-back-review.ps1'
 
@@ -136,6 +137,39 @@ Describe 'held-back-review.ps1' {
         $run = Invoke-Review '-OutdatedJsonPath', $bad
         $run.ExitCode | Should -Not -Be 0
         $run.Text | Should -Match 'restore broke'
+    }
+
+    It 'fails when the report covers no project' {
+        $bad = New-Report @{ version = 1; projects = @() }
+        $run = Invoke-Review '-OutdatedJsonPath', $bad
+        $run.ExitCode | Should -Not -Be 0
+        $run.Text | Should -Match 'no usable result'
+    }
+
+    It '<name>' -ForEach @(
+        @{ name = 'creates the label, checks for a duplicate, then creates the issue'
+            reply = '[]'; verbs = 'label create', 'issue list', 'issue create' }
+        @{ name = 'creates nothing when the quarter already has an open issue'
+            reply = '[{"number":3,"title":"Held-back review: 2027-Q1"}]'
+            verbs = 'label create', 'issue list' }
+    ) {
+        $r = Invoke-WithGhStub -ListReply $reply -OutdatedPath $outdated -Command (
+            "& '$script' -TreeRoot '$tree' -Quarter 2027-Q1 -Repo o/r")
+        $r.ExitCode | Should -Be 0 -Because $r.Text
+        $r.Verbs | Should -Be $verbs
+        if ($verbs -contains 'issue create') {
+            $r.Calls[2].args | Should -Be @('issue', 'create', '--repo', 'o/r', '--title',
+                'Held-back review: 2027-Q1', '--label', 'held-back-review', '--body-file', '-')
+            $r.Calls[2].stdin | Should -Match 'The moon turns blue\.'
+        }
+    }
+
+    It 'treats empty gh issue list output as a failed read' {
+        $r = Invoke-WithGhStub -ListReply '' -OutdatedPath $outdated -Command (
+            "& '$script' -TreeRoot '$tree' -Quarter 2027-Q1 -Repo o/r")
+        $r.ExitCode | Should -Not -Be 0
+        $r.Text | Should -Match 'gh issue list printed nothing'
+        $r.Verbs | Should -Not -Contain 'issue create'
     }
 
     It 'fails when a transitive pin comment has no package version after it' {

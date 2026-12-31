@@ -93,7 +93,7 @@ else {
 $report = $json | ConvertFrom-Json
 # As in ConvertFrom-PackageListJson: `problems` and no `projects` is not "nothing outdated".
 $errors = @($report.problems | Where-Object level -EQ 'error')
-if ($errors.Count -gt 0 -or $null -eq $report.projects) {
+if ($errors.Count -gt 0 -or $null -eq $report.projects -or @($report.projects).Count -eq 0) {
     throw "dotnet list package reported no usable result: $($errors.text -join '; ')"
 }
 
@@ -134,6 +134,8 @@ function Invoke-Gh {
 $label = 'held-back-review'
 Invoke-Gh label create $label --force --repo $Repo
 $open = Invoke-Gh issue list --repo $Repo --label $label --state open --json 'number,title' --limit 100
+# "No issues" is printed as `[]`; nothing at all is not an answer.
+if (-not "$open".Trim()) { throw 'gh issue list printed nothing.' }
 $existing = @($open | ConvertFrom-Json) | Where-Object title -CEQ $title | Select-Object -First 1
 if ($existing) {
     Write-Host "Issue #$($existing.number) '$title' is already open. Nothing to do."
