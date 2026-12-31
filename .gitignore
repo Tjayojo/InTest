@@ -53,6 +53,10 @@ Thumbs.db
 
 ## Git worktrees — isolated workspaces, never repository content
 .worktrees/
+.claude/worktrees/
+
+## Claude Code — .claude/ is committed (the maintenance routine), this machine's settings are not
+.claude/settings.local.json
 
 ## Misc
 *.tmp

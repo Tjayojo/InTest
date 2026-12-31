@@ -112,6 +112,34 @@ Describe 'Get-MaintenanceDue' {
         @($due.Reasons).Count | Should -Be 4
     }
 
+    It 'names the finding keys, failing PRs and release tag the decision rests on' {
+        $due = Get-Due @{ LatestReleaseTag = '1.1.0'; FailingMaintenancePrs = @(7, 9)
+            SecurityPrBodies = @('<!-- finding:GHSA-answered|P -->')
+            AuditEntries = @((New-Entry), (New-Entry 'shipped' $true 'GHSA-b|Q'),
+                (New-Entry 'shipped' $true 'GHSA-answered|P'), (New-Entry 'fixture' $true 'GHSA-f|F'),
+                (New-Entry 'shipped' $false 'GHSA-tag|T')) }
+        $due.SecurityFindingKeys | Should -Be @('GHSA-a|P', 'GHSA-b|Q')
+        $due.FailingMaintenancePrs | Should -Be @(7, 9)
+        $due.LatestReleaseTag | Should -Be '1.1.0'
+    }
+
+    It 'serialises empty lists as [] and no release as null' {
+        $json = ConvertTo-Json -Compress -InputObject (Get-Due @{ LatestReleaseTag = $null })
+        $json | Should -Match '"SecurityFindingKeys":\[\]'
+        $json | Should -Match '"FailingMaintenancePrs":\[\]'
+        $json | Should -Match '"LatestReleaseTag":null'
+    }
+
+    # Listed only (the design's [daily-audit]): a run could open no PR for it, so it would be due for
+    # ever and, being first in the order, would starve every other mode.
+    It 'is not due security for a deprecation that names no replacement, and is for one that does' {
+        $entry = { param($alternative)
+            [pscustomobject]@{ Key = 'deprecated|P'; Classification = 'shipped'; OnMain = $true
+                Kind = 'deprecated'; Alternative = $alternative } }
+        (Get-Due @{ AuditEntries = @(& $entry '') }).SecurityFindingKeys | Should -BeNullOrEmpty
+        (Get-Due @{ AuditEntries = @(& $entry 'Q') }).SecurityFindingKeys | Should -Be @('deprecated|P')
+    }
+
     It 'reports the audit stale <stale> when it last ran at <last>' -ForEach @(
         @{ last = '2027-01-02T00:00:00Z'; stale = $true }
         @{ last = '2027-01-03T09:00:00Z'; stale = $false }
@@ -212,6 +240,9 @@ function Invoke-WebRequest { [pscustomobject]@{ StatusCode = $Status } }
         $due.Modes | Should -Be @('repair', 'post-release')
         $due.AuditStale | Should -BeTrue
         ($due.Reasons -join ' ') | Should -Match '#1, #5\b'
+        $due.FailingMaintenancePrs | Should -Be @(1, 5)
+        $due.LatestReleaseTag | Should -Be '9.9.9'
+        $r.Text | Should -Match '"SecurityFindingKeys":\s*\[\]'
     }
 
     It 'feeds the audit issue and each labelled PR list into the decision' {

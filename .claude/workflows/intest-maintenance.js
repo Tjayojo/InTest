@@ -1,0 +1,82 @@
+export const meta = {
+  name: 'intest-maintenance',
+  description: 'Implement, review, at most one repair, re-review for one InTest maintenance mode',
+  whenToUse: 'Launched by the /intest-maintenance command, which creates the worktree first',
+  phases: [
+    { title: 'Implement' },
+    { title: 'Review' },
+    { title: 'Repair' },
+    { title: 'Re-review' },
+  ],
+}
+
+// args: { mode, worktree, branch, findingKeys, releaseTag, pr }. `worktree` is absolute.
+// Every agent() is awaited before the next: one writer at a time, and never a reviewer beside it.
+const { mode, worktree, branch, findingKeys = [], releaseTag = null, pr = null } = args
+
+// What the run was asked to do. Safe to show the reviewer, unlike anything the implementer says.
+const inputs = [
+  `Worktree: ${worktree}`,
+  `Mode: ${mode}`,
+  findingKeys.length ? `Finding keys: ${findingKeys.join(', ')}` : null,
+  releaseTag ? `Release tag: ${releaseTag}` : null,
+  pr ? `Pull request: #${pr}` : null,
+].filter(Boolean).join('\n')
+
+const VERDICT = {
+  type: 'object',
+  properties: {
+    verdict: { type: 'string', enum: ['pass', 'fail'] },
+    findings: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          file: { type: 'string' },
+          problem: { type: 'string' },
+          evidence: { type: 'string' },
+        },
+        required: ['file', 'problem', 'evidence'],
+      },
+    },
+  },
+  required: ['verdict', 'findings'],
+}
+
+const implement = (phase, task) =>
+  agent(`${inputs}\n\n${task}`, { agentType: 'intest-maintainer', label: phase, phase })
+
+const review = (phase) =>
+  agent(`${inputs}\n\nReview the change in this worktree against your checklist for the mode.`,
+    { agentType: 'intest-maintenance-reviewer', label: phase, phase, schema: VERDICT })
+
+// agent() returns null when an agent is skipped or dies; that is never a pass.
+const result = (verdictOf, summary) => ({
+  mode,
+  branch,
+  verdict: verdictOf ? verdictOf.verdict : 'fail',
+  findings: verdictOf ? verdictOf.findings
+    : [{ file: '', problem: 'The review did not complete.', evidence: 'No verdict returned.' }],
+  summary,
+})
+
+const procedure = `${worktree}/.claude/skills/intest-maintenance/procedures/${mode}.md`
+
+phase('Implement')
+const report = await implement('Implement', `Carry out the procedure in ${procedure}.`)
+if (!report) return result(null, 'Addresses: none\nOut of policy: none\n\nThe implementer did not finish.')
+
+phase('Review')
+const first = await review('Review')
+if (!first || first.verdict === 'pass') return result(first, report)
+
+phase('Repair')
+log(`Review found ${first.findings.length} problem(s); one repair.`)
+const repair = await implement('Repair',
+  `The procedure was ${procedure}. A review of your branch found these problems:\n` +
+  `${JSON.stringify(first.findings, null, 2)}\n\n` +
+  'Fix them under your standing rules and commit. Report on the whole branch, not only this repair.')
+if (!repair) return result(first, report)
+
+phase('Re-review')
+return result(await review('Re-review'), repair)

@@ -356,6 +356,9 @@ function Get-MaintenanceDue {
     $unanswered = @($AuditEntries | Where-Object {
             $marker = "<!-- finding:$($_.Key) -->"
             $_.Classification -eq 'shipped' -and $_.OnMain -and
+            # A deprecation with no replacement is listed only: no run could open a PR for it, so it
+            # would stay due for ever and starve every mode after `security`.
+            -not ($_.Kind -eq 'deprecated' -and -not $_.Alternative) -and
             -not ($SecurityPrBodies | Where-Object { $_.Contains($marker) })
         })
     if ($unanswered.Count -gt 0) {
@@ -387,7 +390,17 @@ function Get-MaintenanceDue {
         $reasons += 'The dependency audit has not completed a run in the last 3 days.'
     }
 
-    [ordered]@{ Modes = [string[]]$modes; AuditStale = $stale; Reasons = [string[]]$reasons }
+    # The last three are what the modes act on, so that the caller never asks `gh` a second time and
+    # gets a different answer. ForEach-Object: `.Key` of an empty array would serialise as [null].
+    # The release tag is re-nulled because a [string] parameter turns $null into ''.
+    [ordered]@{
+        Modes                 = [string[]]$modes
+        AuditStale            = $stale
+        Reasons               = [string[]]$reasons
+        SecurityFindingKeys   = [string[]]@($unanswered | ForEach-Object Key)
+        FailingMaintenancePrs = $FailingMaintenancePrs
+        LatestReleaseTag      = $LatestReleaseTag ? $LatestReleaseTag : $null
+    }
 }
 
 Export-ModuleMember -Function Get-ScaffoldPinIds, ConvertFrom-PackageListJson,
