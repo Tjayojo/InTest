@@ -84,4 +84,45 @@ public class HoldsFileTests
             }
         }
     }
+
+    /// <summary>
+    /// The design forbids an ignore that suppresses a security update. dependabot-core's
+    /// <c>common/lib/dependabot/config/ignore_condition.rb</c> begins <c>ignored_versions</c> with
+    /// <c>return versions if security_updates_only</c> (read 2026-12-31), so a <c>versions</c>
+    /// ignore suppresses security updates and an <c>update-types</c> ignore does not.
+    /// </summary>
+    [TestMethod]
+    public void NoDependabotIgnoreUsesAVersionRange()
+    {
+        var offenders = new List<string>();
+        var dependency = "";
+        var entries = 0;
+
+        // shortcut: line-based, naming the last dependency-name seen; parse the YAML if an entry
+        // ever lists versions before its name.
+        foreach (var line in File.ReadLines(Path.Combine(RepoRoot(), ".github", "dependabot.yml")))
+        {
+            if (line.TrimStart().StartsWith('#'))
+            {
+                continue;
+            }
+
+            var name = Regex.Match(line, @"dependency-name:\s*[""']?([^""'\s,}]+)");
+            if (name.Success)
+            {
+                dependency = name.Groups[1].Value;
+                entries++;
+            }
+
+            if (Regex.IsMatch(line, @"\bversions[""']?\s*:"))
+            {
+                offenders.Add(dependency);
+            }
+        }
+
+        entries.ShouldBeGreaterThan(0, "No ignore entry found - this check would pass vacuously.");
+        offenders.ShouldBeEmpty(
+            "These Dependabot ignores use a versions range, which also suppresses security updates. " +
+            "Use update-types instead.");
+    }
 }
