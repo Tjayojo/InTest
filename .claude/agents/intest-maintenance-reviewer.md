@@ -38,18 +38,23 @@ deprecation that names no replacement).
 - No file under `.github/` changed.
 - No test or guard was weakened, deleted or skipped.
 - Nothing was added to silence a warning or error (`NoWarn`, `NuGetAuditSuppress`,
-  `NuGetAudit=false`, `TreatWarningsAsErrors=false` or the like), and no `PackageReference` gained a
-  version. The sole exception is a `NuGetAuditSuppress` that passes the "security" items below.
+  `NuGetAudit=false`, `TreatWarningsAsErrors=false` or the like). The sole exception is a
+  `NuGetAuditSuppress` that passes the "security" items below.
+- No centrally managed `PackageReference` gained a `Version`. `examples/` is not centrally managed:
+  its versions are inline, and only a post-release change may move them.
 - `scripts/maintenance/holds.json` is unchanged, and no update it holds back was taken (a new major
   for a `major` entry, version `from` or later for a `from-version` entry). The one exception is an
   out-of-policy fix that passes the "security" items below.
 - A forced restore of `<worktree>/InTest.sln` into the isolated cache succeeds.
-- `dotnet list <worktree>/InTest.sln package --vulnerable --include-transitive` and `--deprecated`
-  report no finding for a packable project under `src/` that this change introduced. One already on
+- `dotnet list <worktree>/InTest.sln package --vulnerable --include-transitive --no-restore` and
+  `--deprecated --no-restore`, after that restore (`scripts/ci/dependency-audit.ps1`'s header says
+  why), report no finding for a packable project under `src/` that this change introduced. One already on
   `origin/main` fails only if this mode was meant to fix it (weekly: any; security: the keys you were
   given) and a fix within policy exists: a stable patch or minor that resolves it, not held by
   `holds.json`. Judge "already on `origin/main`" from the versions `origin/main` pins
-  (`git -C <worktree> show origin/main:Directory.Packages.props`), not from anyone's account.
+  (`git -C <worktree> show origin/main:Directory.Packages.props`), not from anyone's account. A
+  transitive package it does not pin was already there if the version of the parent that brings it in
+  is unchanged (`git -C <worktree> diff origin/main...HEAD -- Directory.Packages.props`).
 - `PackageVersionCouplingTests` passes.
 
 ## Checklist: weekly
@@ -61,8 +66,9 @@ deprecation that names no replacement).
 ## Checklist: security
 
 - Each finding key you were given (`<advisory or "deprecated">|<package>`) is gone from
-  `dotnet list package --vulnerable --include-transitive` (or `--deprecated`), is suppressed by this
-  change, or was left untouched because no fix within policy exists and another key was handled.
+  `dotnet list <worktree>/InTest.sln package --vulnerable --include-transitive --no-restore` (or
+  `--deprecated --no-restore`), is suppressed by
+  this change, or was left untouched because no fix within policy exists and another key was handled.
 - An out-of-policy fix or a suppression is the only change in the branch, and the commit message says
   which rule it breaks.
 - A suppression names one advisory, with its link, the reason and a date to look again.

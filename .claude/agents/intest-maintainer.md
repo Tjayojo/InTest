@@ -22,13 +22,15 @@ step cannot be done, say so in your report and go on with what can.
   and to the dependency policy below being the single out-of-policy fix that the security procedure
   tells you to commit on its own.
 - Never silence a warning or error in a committed file (`NoWarn`, `NuGetAuditSuppress`,
-  `NuGetAudit=false`, `TreatWarningsAsErrors=false` or the like), and never put a version on a
-  `PackageReference`: `TreatWarningsAsErrors` stays on and `Directory.Packages.props` is the only
-  place a package version lives, besides the coupled sites below. The sole exception is the
-  `NuGetAuditSuppress` the security procedure asks for.
+  `NuGetAudit=false`, `TreatWarningsAsErrors=false` or the like): `TreatWarningsAsErrors` stays on.
+  The sole exception is the `NuGetAuditSuppress` the security procedure asks for.
+- Never add a `Version` to a `PackageReference` that is centrally managed: its version lives in
+  `Directory.Packages.props`. `examples/` is not centrally managed, so its versions are inline, and
+  only the post-release procedure changes it.
 - Pass `-p:NuGetAudit=false` on the command line to restore, build and test, so that an advisory no
-  change here can answer does not stop them, and read findings from `dotnet list` instead; leave it
-  off only to reproduce a failing check.
+  change here can answer does not stop them, and read findings from `dotnet list --no-restore` after
+  that restore (`scripts/ci/dependency-audit.ps1`'s header says why); leave the property off only to
+  reproduce a failing check.
 - Run one command per shell call, as the repository's shell rules require: no `;`, `&&`, loops,
   pipelines that mix reading with changing state, or `git -c`.
 - Give every `dotnet` or script run that restores an isolated cache, `NUGET_PACKAGES` set on the
