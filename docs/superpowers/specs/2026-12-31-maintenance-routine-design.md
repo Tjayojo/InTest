@@ -216,6 +216,49 @@ updated. When the daily run sees that the latest release tag is installable from
 newer than what `examples/` pins, it prepares that PR, following the upgrade instructions in the
 release's own changelog and reporting anywhere they did not hold.
 
+### `[packaged-as-agents]` — how the scheduled run is put together
+
+The routine is three small pieces, all committed to this repository under `.claude/`, so that what
+runs unattended is reviewed and versioned like any other change rather than held in a scheduler's
+prompt. (`skills/` at the repository root is for adopters and is not where these go.)
+
+- **An implementer agent**, pinned to Sonnet. It carries the repository's rules so that no run has
+  to be told them again: one step per shell call; restores go to an isolated package cache; the
+  coupled version sites move together; nothing under `.github/` is touched; a guard is satisfied,
+  never weakened; suites that shell out to `dotnet test` run with the agent environment variables
+  unset. Each of these had to be restated by hand in every brief during the `1.0.0` release.
+- **A reviewer agent**, read-only. It is given the diff and the repository, and deliberately not
+  the implementer's account of what it did, and reports whether the change does what the routine
+  requires. A reviewer handed a summary checks whether the summary's edits landed; one handed the
+  artifact checks whether the change works. Dependabot's malformed #59 is the kind of fix this
+  exists to stop before a PR is opened.
+- **A saved Claude workflow** that fixes the order: decide what is due, implement, review, allow
+  the implementer one repair if the review finds something, then open the PR. A single prompt would
+  have to remember to review its own work; a workflow cannot skip the step.
+
+**One writer at a time.** Only the implementer changes files, and the reviewer runs after it, never
+beside it. Concurrent writers in one checkout have duplicated edits and broken the build here
+before.
+
+**The entry point is a slash command**, and the scheduler calls that command. So the routine can be
+run by hand after the machine has been off, or dry-run, exactly as the scheduler would run it.
+
+**A quiet day costs almost nothing.** The entry point does the cheap check itself — is a week's
+update due, is there a shipped finding with no PR, does a release need its follow-up — and exits
+when the answer to all three is no. The workflow and its two agents start only when there is work.
+
+**Unverified, with a fallback.** It has not been confirmed that a scheduled task on this machine
+can launch a saved workflow unattended without stopping at a permission prompt. If it cannot, the
+entry point runs the same two agents in sequence itself. That keeps the independent review and
+loses only the guarantee that the order cannot be skipped. The builder establishes which by a real
+unattended run, not by reading documentation.
+
+The simpler alternative, one command with no separate agents, was rejected because it drops the
+independent review.
+
+"Workflow" here means a Claude workflow on the maintainer's machine. The only GitHub Actions
+workflow this design adds is `[daily-audit]`.
+
 ### `[quiet-dependabot]` — remove the predictable noise
 
 Dependabot is told to ignore major-version updates for the `10.0` servicing-line packages and for
@@ -272,7 +315,8 @@ pointer to it. The routine must be followable by someone who never read this doc
 The scheduled run executes on the maintainer's machine with the existing `Dexom-GH` login, chosen
 over a cloud agent (its GitHub identity was unverified, and an owner-authored PR could not be
 approved by the owner) and over GitHub Actions (two long-lived secrets in a repository that has
-none).
+none). The routine is packaged as custom agents and a saved workflow (`[packaged-as-agents]`),
+proposed by the designer in answer to the maintainer's question and accepted.
 
 **The designer's calls, open to correction:** the response times in the table above; one rolling
 audit issue rather than one per advisory; a daily agent run that usually does nothing rather than
@@ -288,7 +332,9 @@ moderate; and having the routine prepare the post-release PR.
 - The exact mechanism for making audit findings warnings outside `src/`.
 - How a finding is traced to `src/` versus fixtures, and how scaffold pins are compared.
 - The audit issue's format, label, and how it is found again on the next run.
-- How the run is scheduled on the machine, and where its instructions live so they are versioned
-  with the repository rather than held only in a scheduler.
+- How the run is scheduled on the machine, and which permissions the unattended session needs so
+  that it neither stops at a prompt nor is granted more than the routine uses.
+- The exact file layout under `.claude/`, keeping `.claude/worktrees/` and any local settings
+  untracked.
 - How the run tells that it already has a PR open for the same purpose.
 - Tests for whatever scripts this adds, in the style of `scripts/ci/`.
