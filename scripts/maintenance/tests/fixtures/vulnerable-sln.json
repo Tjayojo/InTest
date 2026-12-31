@@ -1,0 +1,106 @@
+{
+  "version": 1,
+  "parameters": "--vulnerable --include-transitive",
+  "sources": [
+    "https://api.nuget.org/v3/index.json",
+    "C:/Program Files (x86)/Microsoft SDKs/NuGetPackages/"
+  ],
+  "projects": [
+    {
+      "path": "C:/work/intest-65957a7/src/InTest.Runtime/InTest.Runtime.csproj"
+    },
+    {
+      "path": "C:/work/intest-65957a7/src/InTest.Cli/InTest.Cli.csproj"
+    },
+    {
+      "path": "C:/work/intest-65957a7/tests/InTest.Runtime.Tests/InTest.Runtime.Tests.csproj"
+    },
+    {
+      "path": "C:/work/intest-65957a7/tests/InTest.Architecture.Tests/InTest.Architecture.Tests.csproj"
+    },
+    {
+      "path": "C:/work/intest-65957a7/tests/InTest.Cli.Tests/InTest.Cli.Tests.csproj"
+    },
+    {
+      "path": "C:/work/intest-65957a7/tests/InTest.Golden.Tests/InTest.Golden.Tests.csproj"
+    },
+    {
+      "path": "C:/work/intest-65957a7/samples/Catalog.Api/Catalog.Api.csproj"
+    },
+    {
+      "path": "C:/work/intest-65957a7/samples/Orders.Api/Orders.Api.csproj",
+      "frameworks": [
+        {
+          "framework": "net10.0",
+          "transitivePackages": [
+            {
+              "id": "Microsoft.Bcl.Cryptography",
+              "resolvedVersion": "10.0.2",
+              "vulnerabilities": [
+                {
+                  "severity": "High",
+                  "advisoryurl": "https://github.com/advisories/GHSA-jhxf-6qff-p2jg"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "C:/work/intest-65957a7/samples/Inventory.Api/Inventory.Api.csproj",
+      "frameworks": [
+        {
+          "framework": "net10.0",
+          "transitivePackages": [
+            {
+              "id": "YamlDotNet",
+              "resolvedVersion": "16.3.0",
+              "vulnerabilities": [
+                {
+                  "severity": "High",
+                  "advisoryurl": "https://github.com/advisories/GHSA-r5w3-c3gf-w53h"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "C:/work/intest-65957a7/samples/Identity.Server/Identity.Server.csproj",
+      "frameworks": [
+        {
+          "framework": "net10.0",
+          "transitivePackages": [
+            {
+              "id": "Microsoft.Bcl.Cryptography",
+              "resolvedVersion": "10.0.2",
+              "vulnerabilities": [
+                {
+                  "severity": "High",
+                  "advisoryurl": "https://github.com/advisories/GHSA-jhxf-6qff-p2jg"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "C:/work/intest-65957a7/src/InTest.Runtime.xUnit/InTest.Runtime.xUnit.csproj"
+    },
+    {
+      "path": "C:/work/intest-65957a7/tests/InTest.Runtime.XUnit.Tests/InTest.Runtime.XUnit.Tests.csproj"
+    },
+    {
+      "path": "C:/work/intest-65957a7/src/InTest.Runtime.NUnit/InTest.Runtime.NUnit.csproj"
+    },
+    {
+      "path": "C:/work/intest-65957a7/tests/InTest.Runtime.NUnit.Tests/InTest.Runtime.NUnit.Tests.csproj"
+    },
+    {
+      "path": "C:/work/intest-65957a7/src/InTest.Runtime.MSTest/InTest.Runtime.MSTest.csproj"
+    }
+  ]
+}

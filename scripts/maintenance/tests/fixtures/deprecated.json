@@ -1,0 +1,415 @@
+{
+  "version": 1,
+  "parameters": "--deprecated --include-transitive",
+  "sources": [
+    "https://api.nuget.org/v3/index.json",
+    "C:/Program Files (x86)/Microsoft SDKs/NuGetPackages/"
+  ],
+  "projects": [
+    {
+      "path": "C:/work/intest-65957a7/src/InTest.Runtime/InTest.Runtime.csproj"
+    },
+    {
+      "path": "C:/work/intest-65957a7/src/InTest.Cli/InTest.Cli.csproj"
+    },
+    {
+      "path": "C:/work/intest-65957a7/tests/InTest.Runtime.Tests/InTest.Runtime.Tests.csproj",
+      "frameworks": [
+        {
+          "framework": "net10.0",
+          "topLevelPackages": [
+            {
+              "id": "MSTest.Analyzers",
+              "requestedVersion": "4.5.2",
+              "resolvedVersion": "4.5.2",
+              "deprecationReasons": [
+                "Legacy"
+              ]
+            },
+            {
+              "id": "MSTest.TestAdapter",
+              "requestedVersion": "4.5.2",
+              "resolvedVersion": "4.5.2",
+              "deprecationReasons": [
+                "Legacy"
+              ]
+            },
+            {
+              "id": "MSTest.TestFramework",
+              "requestedVersion": "4.5.2",
+              "resolvedVersion": "4.5.2",
+              "deprecationReasons": [
+                "Legacy"
+              ]
+            }
+          ],
+          "transitivePackages": [
+            {
+              "id": "Microsoft.Testing.Extensions.Telemetry",
+              "resolvedVersion": "2.5.2",
+              "deprecationReasons": [
+                "Legacy"
+              ]
+            },
+            {
+              "id": "Microsoft.Testing.Extensions.TrxReport.Abstractions",
+              "resolvedVersion": "2.5.2",
+              "deprecationReasons": [
+                "Legacy"
+              ]
+            },
+            {
+              "id": "Microsoft.Testing.Platform",
+              "resolvedVersion": "2.5.2",
+              "deprecationReasons": [
+                "Legacy"
+              ]
+            },
+            {
+              "id": "Microsoft.Testing.Platform.MSBuild",
+              "resolvedVersion": "2.5.2",
+              "deprecationReasons": [
+                "Legacy"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "C:/work/intest-65957a7/tests/InTest.Architecture.Tests/InTest.Architecture.Tests.csproj",
+      "frameworks": [
+        {
+          "framework": "net10.0",
+          "topLevelPackages": [
+            {
+              "id": "MSTest.Analyzers",
+              "requestedVersion": "4.5.2",
+              "resolvedVersion": "4.5.2",
+              "deprecationReasons": [
+                "Legacy"
+              ]
+            },
+            {
+              "id": "MSTest.TestAdapter",
+              "requestedVersion": "4.5.2",
+              "resolvedVersion": "4.5.2",
+              "deprecationReasons": [
+                "Legacy"
+              ]
+            },
+            {
+              "id": "MSTest.TestFramework",
+              "requestedVersion": "4.5.2",
+              "resolvedVersion": "4.5.2",
+              "deprecationReasons": [
+                "Legacy"
+              ]
+            }
+          ],
+          "transitivePackages": [
+            {
+              "id": "Microsoft.Testing.Extensions.Telemetry",
+              "resolvedVersion": "2.5.2",
+              "deprecationReasons": [
+                "Legacy"
+              ]
+            },
+            {
+              "id": "Microsoft.Testing.Extensions.TrxReport.Abstractions",
+              "resolvedVersion": "2.5.2",
+              "deprecationReasons": [
+                "Legacy"
+              ]
+            },
+            {
+              "id": "Microsoft.Testing.Platform",
+              "resolvedVersion": "2.5.2",
+              "deprecationReasons": [
+                "Legacy"
+              ]
+            },
+            {
+              "id": "Microsoft.Testing.Platform.MSBuild",
+              "resolvedVersion": "2.5.2",
+              "deprecationReasons": [
+                "Legacy"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "C:/work/intest-65957a7/tests/InTest.Cli.Tests/InTest.Cli.Tests.csproj",
+      "frameworks": [
+        {
+          "framework": "net10.0",
+          "topLevelPackages": [
+            {
+              "id": "MSTest.Analyzers",
+              "requestedVersion": "4.5.2",
+              "resolvedVersion": "4.5.2",
+              "deprecationReasons": [
+                "Legacy"
+              ]
+            },
+            {
+              "id": "MSTest.TestAdapter",
+              "requestedVersion": "4.5.2",
+              "resolvedVersion": "4.5.2",
+              "deprecationReasons": [
+                "Legacy"
+              ]
+            },
+            {
+              "id": "MSTest.TestFramework",
+              "requestedVersion": "4.5.2",
+              "resolvedVersion": "4.5.2",
+              "deprecationReasons": [
+                "Legacy"
+              ]
+            }
+          ],
+          "transitivePackages": [
+            {
+              "id": "Microsoft.Testing.Extensions.Telemetry",
+              "resolvedVersion": "2.5.2",
+              "deprecationReasons": [
+                "Legacy"
+              ]
+            },
+            {
+              "id": "Microsoft.Testing.Extensions.TrxReport.Abstractions",
+              "resolvedVersion": "2.5.2",
+              "deprecationReasons": [
+                "Legacy"
+              ]
+            },
+            {
+              "id": "Microsoft.Testing.Platform",
+              "resolvedVersion": "2.5.2",
+              "deprecationReasons": [
+                "Legacy"
+              ]
+            },
+            {
+              "id": "Microsoft.Testing.Platform.MSBuild",
+              "resolvedVersion": "2.5.2",
+              "deprecationReasons": [
+                "Legacy"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "C:/work/intest-65957a7/tests/InTest.Golden.Tests/InTest.Golden.Tests.csproj",
+      "frameworks": [
+        {
+          "framework": "net10.0",
+          "topLevelPackages": [
+            {
+              "id": "MSTest.Analyzers",
+              "requestedVersion": "4.5.2",
+              "resolvedVersion": "4.5.2",
+              "deprecationReasons": [
+                "Legacy"
+              ]
+            },
+            {
+              "id": "MSTest.TestAdapter",
+              "requestedVersion": "4.5.2",
+              "resolvedVersion": "4.5.2",
+              "deprecationReasons": [
+                "Legacy"
+              ]
+            },
+            {
+              "id": "MSTest.TestFramework",
+              "requestedVersion": "4.5.2",
+              "resolvedVersion": "4.5.2",
+              "deprecationReasons": [
+                "Legacy"
+              ]
+            }
+          ],
+          "transitivePackages": [
+            {
+              "id": "Microsoft.Testing.Extensions.Telemetry",
+              "resolvedVersion": "2.5.2",
+              "deprecationReasons": [
+                "Legacy"
+              ]
+            },
+            {
+              "id": "Microsoft.Testing.Extensions.TrxReport.Abstractions",
+              "resolvedVersion": "2.5.2",
+              "deprecationReasons": [
+                "Legacy"
+              ]
+            },
+            {
+              "id": "Microsoft.Testing.Platform",
+              "resolvedVersion": "2.5.2",
+              "deprecationReasons": [
+                "Legacy"
+              ]
+            },
+            {
+              "id": "Microsoft.Testing.Platform.MSBuild",
+              "resolvedVersion": "2.5.2",
+              "deprecationReasons": [
+                "Legacy"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "C:/work/intest-65957a7/samples/Catalog.Api/Catalog.Api.csproj"
+    },
+    {
+      "path": "C:/work/intest-65957a7/samples/Orders.Api/Orders.Api.csproj"
+    },
+    {
+      "path": "C:/work/intest-65957a7/samples/Inventory.Api/Inventory.Api.csproj"
+    },
+    {
+      "path": "C:/work/intest-65957a7/samples/Identity.Server/Identity.Server.csproj",
+      "frameworks": [
+        {
+          "framework": "net10.0",
+          "topLevelPackages": [
+            {
+              "id": "Duende.IdentityServer",
+              "requestedVersion": "8.0.10",
+              "resolvedVersion": "8.0.10",
+              "deprecationReasons": [
+                "CriticalBugs"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "C:/work/intest-65957a7/src/InTest.Runtime.xUnit/InTest.Runtime.xUnit.csproj"
+    },
+    {
+      "path": "C:/work/intest-65957a7/tests/InTest.Runtime.XUnit.Tests/InTest.Runtime.XUnit.Tests.csproj",
+      "frameworks": [
+        {
+          "framework": "net10.0",
+          "transitivePackages": [
+            {
+              "id": "Microsoft.Testing.Extensions.Telemetry",
+              "resolvedVersion": "2.5.1",
+              "deprecationReasons": [
+                "Legacy"
+              ]
+            },
+            {
+              "id": "Microsoft.Testing.Extensions.TrxReport.Abstractions",
+              "resolvedVersion": "2.5.1",
+              "deprecationReasons": [
+                "Legacy"
+              ]
+            },
+            {
+              "id": "Microsoft.Testing.Platform",
+              "resolvedVersion": "2.5.1",
+              "deprecationReasons": [
+                "Legacy"
+              ]
+            },
+            {
+              "id": "Microsoft.Testing.Platform.MSBuild",
+              "resolvedVersion": "2.5.1",
+              "deprecationReasons": [
+                "Legacy"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "C:/work/intest-65957a7/src/InTest.Runtime.NUnit/InTest.Runtime.NUnit.csproj"
+    },
+    {
+      "path": "C:/work/intest-65957a7/tests/InTest.Runtime.NUnit.Tests/InTest.Runtime.NUnit.Tests.csproj",
+      "frameworks": [
+        {
+          "framework": "net10.0",
+          "transitivePackages": [
+            {
+              "id": "Microsoft.Testing.Extensions.Telemetry",
+              "resolvedVersion": "2.4.1",
+              "deprecationReasons": [
+                "Legacy"
+              ]
+            },
+            {
+              "id": "Microsoft.Testing.Extensions.TrxReport.Abstractions",
+              "resolvedVersion": "2.4.1",
+              "deprecationReasons": [
+                "Legacy"
+              ]
+            },
+            {
+              "id": "Microsoft.Testing.Extensions.VSTestBridge",
+              "resolvedVersion": "2.4.1",
+              "deprecationReasons": [
+                "Legacy"
+              ]
+            },
+            {
+              "id": "Microsoft.Testing.Platform",
+              "resolvedVersion": "2.4.1",
+              "deprecationReasons": [
+                "Legacy"
+              ]
+            },
+            {
+              "id": "Microsoft.Testing.Platform.MSBuild",
+              "resolvedVersion": "2.4.1",
+              "deprecationReasons": [
+                "Legacy"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "C:/work/intest-65957a7/src/InTest.Runtime.MSTest/InTest.Runtime.MSTest.csproj",
+      "frameworks": [
+        {
+          "framework": "net10.0",
+          "topLevelPackages": [
+            {
+              "id": "MSTest.TestFramework",
+              "requestedVersion": "4.5.2",
+              "resolvedVersion": "4.5.2",
+              "deprecationReasons": [
+                "Legacy"
+              ]
+            }
+          ],
+          "transitivePackages": [
+            {
+              "id": "MSTest.Analyzers",
+              "resolvedVersion": "4.5.2",
+              "deprecationReasons": [
+                "Legacy"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
