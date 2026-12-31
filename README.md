@@ -11,12 +11,12 @@ development-time tool: it generates on your machine or in a pull request, never 
 deployment pipeline.
 
 ```bash
-dotnet tool install -g InTest.Cli --prerelease
+dotnet tool install -g InTest.Cli
 ```
 
-> **Status: v0 prerelease.** Working, but early — breaking changes are expected before a `0.1.0`
-> stable release. See [Status and limits](#status-and-limits) below for what is proven, what is
-> unproven, and what does not exist yet.
+> **Status: stable, `1.0.0`.** The semver contract in [CONTRIBUTING.md](CONTRIBUTING.md)'s
+> "Releases" section is now in force. See [Status and limits](#status-and-limits) below for what is
+> proven, what is unproven, and what does not exist yet.
 
 ## What it is for
 
@@ -117,7 +117,7 @@ up needing an edit.
 
 **Published.** All five packages — `InTest.Cli`, `InTest.Runtime`, and the three adapters
 `InTest.Runtime.MSTest`, `InTest.Runtime.xUnit` and `InTest.Runtime.NUnit` — are on nuget.org at
-`0.1.0-preview.2`. A generated project references whichever adapter matches its framework and
+`1.0.0`. A generated project references whichever adapter matches its framework and
 gets `InTest.Runtime` transitively at the same version. Building from source is how you get
 anything past that tag.
 
@@ -136,8 +136,9 @@ stays hermetic. JSON only, and the fetch is anonymous — an authenticated Swagg
 needs you to fetch the document yourself.
 
 **Not built yet.** Variation tests, `intest survey`, `intest fixtures promote`,
-`intest assertions add`, `intest generate --emit-plan`, and YAML input from a file or a URL alike
-(a URL serving YAML is refused by name rather than failing as a parse error).
+`intest assertions add`, `intest generate --emit-plan`, YAML input from a file or a URL alike
+(a URL serving YAML is refused by name rather than failing as a parse error), and copying the spec
+to the output directory at build time.
 
 ## Design principles
 

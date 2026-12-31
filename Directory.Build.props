@@ -42,12 +42,14 @@
          above compares nothing — API Compat only runs against a *previous published version*, and
          until this was set, no version was named, so package validation has been running with no
          baseline since the day it was turned on. Set here, centrally, rather than per-project,
-         because all four class libraries are baselined against the same tag: measured directly
+         because all four class libraries are baselined against the same tag. The current value is
+         1.0.0, moved there once that release was confirmed live. The first value was
+         0.1.0-preview.2: measured directly at the time
          (`dotnet pack -p:PackageValidationBaselineVersion=0.1.0-preview.2`), baselining every one
-         of them at 0.1.0-preview.2 is clean — 0 API errors across all four.
+         of them there was clean — 0 API errors across all four.
 
-         Why 0.1.0-preview.2 and not 0.1.0-preview.1, InTest.Runtime's actual first publish: tried
-         it first. Baselining InTest.Runtime alone at 0.1.0-preview.1 produces three errors —
+         Why the first baseline was 0.1.0-preview.2 and not 0.1.0-preview.1, InTest.Runtime's
+         actual first publish: tried it first. Baselining InTest.Runtime alone at 0.1.0-preview.1 produces three errors —
          CP0001 for ApiTestBase, CP0001 for TestHost, CP0002 for a FixtureRunner.RunAsync overload
          — every one of them the runtime/adapter split moving members off InTest.Runtime onto the
          new InTest.Runtime.MSTest project. That split is not a regression; it is already public,
@@ -87,7 +89,7 @@
          InTest.Runtime's own first release; the same pattern now applies to whichever package is
          newest). CONTRIBUTING.md's "Cutting a release, end to end" list names this as an explicit
          step. -->
-    <PackageValidationBaselineVersion>0.1.0-preview.2</PackageValidationBaselineVersion>
+    <PackageValidationBaselineVersion>1.0.0</PackageValidationBaselineVersion>
   </PropertyGroup>
 
   <!-- [version-from-git] (docs/superpowers/plans/2026-08-23-trunk-based-versioning.md, Task 2):
