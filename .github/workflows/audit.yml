@@ -84,9 +84,12 @@ jobs:
             throw "Could not read the latest release: $out"
           }
 
-      # A release that cannot be checked out or audited fails the run, so the issue is left untouched.
       - name: Checkout the release tag
+        id: tag
         if: steps.release.outputs.name != ''
+        # Review Focus 4: a tag that cannot be checked out must not stop `main` being audited. The
+        # issue then says no release was audited, and the last step turns the run red.
+        continue-on-error: true
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: refs/tags/${{ steps.release.outputs.name }}
@@ -96,8 +99,10 @@ jobs:
       - name: Audit main
         run: ./scripts/ci/dependency-audit.ps1 -TreeRoot . -Ref main -OutputPath "$env:RUNNER_TEMP/main.json"
 
+      # Only the checkout is tolerated: a tag that checked out but cannot be audited fails the run
+      # here, leaving the issue untouched.
       - name: Audit the release tag
-        if: steps.release.outputs.name != ''
+        if: steps.tag.outcome == 'success'
         env:
           TAG_NAME: ${{ steps.release.outputs.name }}
         # -SkipExamples: [tag-without-examples], see the script's header.
@@ -108,6 +113,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           # Through the environment, not interpolated into the script: a tag name is not trusted text.
           TAG_NAME: ${{ steps.release.outputs.name }}
+          TAG_OUTCOME: ${{ steps.tag.outcome }}
         run: |
           $arguments = @{
             MainFindings    = "$env:RUNNER_TEMP/main.json"
@@ -115,8 +121,19 @@ jobs:
             Repo            = '${{ github.repository }}'
             InitCommandPath = 'src/InTest.Cli/Commands/InitCommand.cs'
           }
-          if ($env:TAG_NAME) {
+          if ($env:TAG_OUTCOME -eq 'success') {
             $arguments.TagFindings = "$env:RUNNER_TEMP/tag.json"
             $arguments.TagName = $env:TAG_NAME
           }
           ./scripts/ci/dependency-audit-issue.ps1 @arguments
+
+      # Review Focus 4. The checkout above is tolerated so that `main` is still audited and the issue
+      # still maintained; the run fails anyway, at the end, because lost release coverage must never
+      # be silent: with `main` clean and no open issue, a green run would hide it completely.
+      - name: Fail if the release was not audited
+        if: steps.release.outputs.name != '' && steps.tag.outcome != 'success'
+        env:
+          TAG_NAME: ${{ steps.release.outputs.name }}
+        run: |
+          Write-Host "::error::Release $env:TAG_NAME could not be checked out, so only main was audited."
+          exit 1

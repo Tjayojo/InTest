@@ -134,8 +134,8 @@ if ($body.Length -gt 65536) {
     throw "The issue body is $($body.Length) characters; GitHub accepts at most 65536. Not sent."
 }
 
-# With no tag audited, an earlier release finding (there was a release then) cannot be re-checked,
-# so a release that has since disappeared must not read as a clean one.
+# With no tag audited, an earlier release finding (there was a release then) cannot be re-checked:
+# a failed tag checkout, or a release that has since disappeared, must not read as a clean one.
 $unchecked = -not $TagName -and @($previous | Where-Object { $_.OnTag }).Count -gt 0
 
 $action = if ($entries.Count -eq 0) {
