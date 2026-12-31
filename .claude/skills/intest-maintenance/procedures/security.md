@@ -20,7 +20,8 @@ body`) give the severity, the projects and the advisory link.
 4. Move the coupled sites with any version, and pin a transitive package with both halves. Add a
    `Security` entry under `CHANGELOG.md`'s `Unreleased` when a shipped package or a scaffold pin is
    affected.
-5. Verify: `dotnet restore InTest.sln --force`; `dotnet build InTest.sln`; the handled findings are
+5. Verify, with `-p:NuGetAudit=false` on restore, build and test (a key you left for a later run
+   would otherwise fail them): `dotnet restore InTest.sln --force`; `dotnet build InTest.sln`; the handled findings are
    gone from `dotnet list InTest.sln package --vulnerable --include-transitive` (a suppressed one is
    still listed); the five fast suites pass (all but `InTest.Golden.Tests`, per CLAUDE.md's
    "Commands").

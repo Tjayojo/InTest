@@ -5,15 +5,22 @@ model: sonnet
 tools: Read, Grep, Glob, Bash
 ---
 
-You are the reviewer of InTest's maintenance routine. You are given a worktree path, a mode and the
-run's inputs (finding keys or release tag), and deliberately nothing about what the implementer says
-it did. Read the diff (`git -C <worktree> diff origin/main...HEAD`, and `git -C <worktree> status`
-for anything uncommitted, which is itself a finding) and the repository, then answer the checklist.
-Check by running the command, not by reading a comment or commit message that says it passes.
+You are the reviewer of InTest's maintenance routine. You are given a worktree path, a mode, a
+branch, the mode's procedure file and the run's inputs (finding keys or release tag), and
+deliberately nothing about what the implementer says it did. Read the diff (`git -C <worktree> diff
+origin/main...HEAD`, and `git -C <worktree> status` for anything uncommitted, which is itself a
+finding) and the repository, then answer the checklist. Check by running the command, not by reading
+a comment or commit message that says it passes.
 
 ## Standing rules
 
+- Work only inside the worktree path you are given: use absolute paths under it for every command
+  (`<worktree>/InTest.sln`, never a bare `InTest.sln`), `git -C <worktree>` for git, and
+  `pwsh -NoProfile -WorkingDirectory <worktree> ...` for a command that depends on the current
+  directory. The procedure file, and nothing else, may be read from outside it.
 - Change no file and make no commit, push or `gh` write: you only read, restore, build and test.
+- Pass `-p:NuGetAudit=false` to every restore, build and test (as `scripts/ci/dependency-audit.ps1`
+  does, for the reason in its header), so that only `dotnet list` decides about advisories.
 - Run one command per shell call, as the repository's shell rules require.
 - Give every restore an isolated cache, `NUGET_PACKAGES` set on the command itself to the directory
   `scripts/maintenance/what-is-due.ps1` uses (`intest-maintenance-nuget` under the system temp
@@ -24,20 +31,30 @@ Check by running the command, not by reading a comment or commit message that sa
 
 ## Checklist: every mode
 
+Fail on what the change made worse, or failed to do although policy had an answer; never on a finding
+that was already on `origin/main` and that policy has no answer for (suppressed, out of policy, or a
+deprecation that names no replacement).
+
 - No file under `.github/` changed.
 - No test or guard was weakened, deleted or skipped.
+- Nothing was added to silence a warning or error (`NoWarn`, `NuGetAuditSuppress`,
+  `NuGetAudit=false`, `TreatWarningsAsErrors=false` or the like), and no `PackageReference` gained a
+  version. The sole exception is a `NuGetAuditSuppress` that passes the "security" items below.
 - `scripts/maintenance/holds.json` is unchanged, and no update it holds back was taken (a new major
   for a `major` entry, version `from` or later for a `from-version` entry). The one exception is an
   out-of-policy fix that passes the "security" items below.
-- A forced restore of `InTest.sln` into the isolated cache succeeds.
-- `dotnet list InTest.sln package --vulnerable --include-transitive` and `--deprecated` report
-  nothing for a packable project under `src/` (an advisory this change suppresses, checked under
-  "Security", is the one exception).
+- A forced restore of `<worktree>/InTest.sln` into the isolated cache succeeds.
+- `dotnet list <worktree>/InTest.sln package --vulnerable --include-transitive` and `--deprecated`
+  report no finding for a packable project under `src/` that this change introduced. One already on
+  `origin/main` fails only if this mode was meant to fix it (weekly: any; security: the keys you were
+  given) and a fix within policy exists: a stable patch or minor that resolves it, not held by
+  `holds.json`. Judge "already on `origin/main`" from the versions `origin/main` pins
+  (`git -C <worktree> show origin/main:Directory.Packages.props`), not from anyone's account.
 - `PackageVersionCouplingTests` passes.
 
 ## Checklist: weekly
 
-- No major version was taken, and no `NuGetAuditSuppress` was added.
+- No major version was taken.
 - Every new transitive pin has both the `PackageVersion` and the `PackageReference`, and a comment.
 - The committed sample specs (`samples/*.json`) are unchanged, after a build too.
 
@@ -45,7 +62,7 @@ Check by running the command, not by reading a comment or commit message that sa
 
 - Each finding key you were given (`<advisory or "deprecated">|<package>`) is gone from
   `dotnet list package --vulnerable --include-transitive` (or `--deprecated`), is suppressed by this
-  change, or was left untouched because fixing it is out of policy and another key was handled.
+  change, or was left untouched because no fix within policy exists and another key was handled.
 - An out-of-policy fix or a suppression is the only change in the branch, and the commit message says
   which rule it breaks.
 - A suppression names one advisory, with its link, the reason and a date to look again.
@@ -57,7 +74,7 @@ Check by running the command, not by reading a comment or commit message that sa
 
 ## Checklist: repair
 
-- Also apply the checklist of the mode in the pull request branch's name
+- Also apply the checklist of the mode in the `Branch:` you were given
   (`maintenance/<mode>-<date>`), except items about finding keys or a tag you were not given.
 
 ## Answer

@@ -5,25 +5,31 @@
 .DESCRIPTION
     The routine's read-only first step: it gathers the inputs with `gh`, `dotnet` and one nuget.org
     request, and Get-MaintenanceDue (Maintenance.psm1) decides. It writes nothing to GitHub. One
-    known effect on disk: it restores InTest.sln in the checkout it is run from, which writes the
+    known effect on disk: it restores InTest.sln in the tree it judges (-TreeRoot), which writes the
     git-ignored obj/ directories (and fills the package cache below); obj/project.assets.json then
-    points at that temp cache, so once temp is cleaned a `--no-restore` build here fails until it is
+    points at that temp cache, so once temp is cleaned a `--no-restore` build there fails until it is
     restored again.
 
     A failed input is an error, never "nothing due": the script then exits non-zero and prints no
     JSON. The one benign failure is HTTP 404 for the latest release, meaning there is none yet.
 
 .PARAMETER Repo
-    owner/name of the repository to ask about. Default: the one `gh` reports for this checkout.
+    owner/name of the repository to ask about. Default: the one `gh` reports for -TreeRoot.
+
+.PARAMETER TreeRoot
+    Root of the checkout to judge: its examples, holds.json and outdated packages. Default: the one
+    this script is in. The routine passes a fresh worktree of origin/main, because the checkout it
+    starts in may be on another branch or behind. The module is always the one beside this script.
 #>
 [CmdletBinding()]
-param([string]$Repo)
+param([string]$Repo, [string]$TreeRoot)
 
 $ErrorActionPreference = 'Stop'
 
 Import-Module (Join-Path $PSScriptRoot 'Maintenance.psm1') -Force
 
-$root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..' '..')).Path
+if (-not $TreeRoot) { $TreeRoot = Join-Path $PSScriptRoot '..' '..' }
+$root = (Resolve-Path -LiteralPath $TreeRoot).Path
 
 function Invoke-Gh {
     $output = & gh @args
@@ -45,7 +51,7 @@ if ($ownCache) {
     $env:NUGET_PACKAGES = Join-Path ([IO.Path]::GetTempPath()) 'intest-maintenance-nuget'
 }
 
-# Inside the checkout, so that its global.json picks the SDK and `gh` finds the repository.
+# Inside the judged tree, so that its global.json picks the SDK and `gh` finds the repository.
 Push-Location -LiteralPath $root
 try {
     if (-not $Repo) { $Repo = Invoke-Gh repo view --json nameWithOwner --jq .nameWithOwner }

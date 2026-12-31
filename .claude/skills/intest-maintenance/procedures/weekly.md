@@ -14,10 +14,12 @@ out-of-policy fix or a suppression in this branch.
 3. Fix advisories that have a fix within policy, including fixture ones. Where a transitive package
    must be pinned, add both halves with the comment. For each existing transitive pin, check with
    `dotnet nuget why` whether its parent now resolves a fixed version on its own; if so, remove it.
-4. Verify: `dotnet restore InTest.sln --force`; `dotnet build InTest.sln` with no warnings;
-   `dotnet list InTest.sln package --vulnerable --include-transitive` and `--deprecated` show
-   nothing; the five fast suites pass (all but `InTest.Golden.Tests`, per CLAUDE.md's "Commands").
-   What you cannot make pass, report; do not work around it.
+4. Verify, with `-p:NuGetAudit=false` on restore, build and test: `dotnet restore InTest.sln
+   --force`; `dotnet build InTest.sln` with no warnings; `dotnet list InTest.sln package
+   --vulnerable --include-transitive` and `--deprecated` show nothing that has a fix within policy (a
+   stable patch or minor that resolves it, not held by `holds.json`), and nothing your change
+   introduced; the five fast suites pass (all but `InTest.Golden.Tests`, per CLAUDE.md's
+   "Commands"). What you cannot make pass, report; do not work around it.
 5. After the build, check that no committed `samples/*.json` changed. Revert a bump that changes one
    and say so.
 6. Add a `CHANGELOG.md` entry under `Unreleased` when a shipped package's dependency floor moves.

@@ -1,5 +1,5 @@
 export const meta = {
-  name: 'intest-maintenance',
+  name: 'intest-maintenance-run', // not the command's name: a saved workflow is also `/<name>`
   description: 'Implement, review, at most one repair, re-review for one InTest maintenance mode',
   whenToUse: 'Launched by the /intest-maintenance command, which creates the worktree first',
   phases: [
@@ -10,14 +10,18 @@ export const meta = {
   ],
 }
 
-// args: { mode, worktree, branch, findingKeys, releaseTag, pr }. `worktree` is absolute.
+// args: { mode, worktree, branch, procedure, findingKeys, releaseTag, pr }. `worktree` and
+// `procedure` are absolute. `procedure` comes from the checkout the command runs in, not from the
+// worktree, so that the skill and its procedure are never two different versions.
 // Every agent() is awaited before the next: one writer at a time, and never a reviewer beside it.
-const { mode, worktree, branch, findingKeys = [], releaseTag = null, pr = null } = args
+const { mode, worktree, branch, procedure, findingKeys = [], releaseTag = null, pr = null } = args
 
 // What the run was asked to do. Safe to show the reviewer, unlike anything the implementer says.
 const inputs = [
   `Worktree: ${worktree}`,
   `Mode: ${mode}`,
+  `Branch: ${branch}`,
+  `Procedure: ${procedure}`,
   findingKeys.length ? `Finding keys: ${findingKeys.join(', ')}` : null,
   releaseTag ? `Release tag: ${releaseTag}` : null,
   pr ? `Pull request: #${pr}` : null,
@@ -59,8 +63,6 @@ const result = (verdictOf, summary) => ({
     : [{ file: '', problem: 'The review did not complete.', evidence: 'No verdict returned.' }],
   summary,
 })
-
-const procedure = `${worktree}/.claude/skills/intest-maintenance/procedures/${mode}.md`
 
 phase('Implement')
 const report = await implement('Implement', `Carry out the procedure in ${procedure}.`)

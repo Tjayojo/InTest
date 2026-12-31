@@ -208,7 +208,7 @@ Describe 'what-is-due.ps1' {
 
         # Replaces GhStub's `gh` with one that answers each read differently.
         function Invoke-Due([string]$Release = "'1.0.0'", [int]$Status = 200, [string]$Issue = '[]',
-            [hashtable]$Labelled = @{}) {
+            [hashtable]$Labelled = @{}, [string]$Extra = '') {
             $replies = @{ weekly = '[]'; security = '[]'; 'post-release' = '[]' }
             foreach ($name in $Labelled.Keys) { $replies[$name] = $Labelled[$name] }
             $stubs = @"
@@ -229,8 +229,21 @@ function gh {
 }
 function Invoke-WebRequest { [pscustomobject]@{ StatusCode = $Status } }
 "@
-            Invoke-WithGhStub -OutdatedPath $outdated -Command "$stubs`n& '$script' -Repo o/r"
+            Invoke-WithGhStub -OutdatedPath $outdated -Command "$stubs`n& '$script' -Repo o/r $Extra"
         }
+    }
+
+    It 'judges the tree given as -TreeRoot, not the checkout the script is in' {
+        $tree = Join-Path $TestDrive 'tree'
+        $null = New-Item -ItemType Directory -Force (Join-Path $tree 'examples' 'A'),
+            (Join-Path $tree 'scripts' 'maintenance')
+        Set-Content (Join-Path $tree 'examples' 'A' 'intest.json') '{"intestVersion":"0.0.1"}'
+        Set-Content (Join-Path $tree 'scripts' 'maintenance' 'holds.json') '[]'
+
+        # The release equals this tree's examples, which no checkout of the repository pins.
+        $r = Invoke-Due -Release "'0.0.1'" -Extra "-TreeRoot '$tree'"
+        $r.ExitCode | Should -Be 0 -Because $r.Text
+        ($r.Text | ConvertFrom-Json).Modes | Should -Be @('repair')
     }
 
     It 'prints the decision as JSON, and picks out the failing maintenance PRs' {
