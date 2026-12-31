@@ -187,7 +187,7 @@ Describe 'dependency-audit-issue.ps1' {
         # Carried from a release nobody re-checked, so no longer on main anywhere.
         # -Be, not -BeFalse: a missing property must fail this.
         $a.OnMainOutsideExamples | Should -Be $false
-        $b =$entries | Where-Object PackageId -EQ 'B'
+        $b = $entries | Where-Object PackageId -EQ 'B'
         $b.State | Should -Be 'open'
         $b.OnTag | Should -BeTrue
         $b.Classification | Should -Be 'shipped'

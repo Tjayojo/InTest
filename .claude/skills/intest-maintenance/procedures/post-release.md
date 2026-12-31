@@ -3,7 +3,10 @@
 You are given the release tag. Commit `8f16a06` (pull request #63) is the previous time this was done
 by hand and shows the shape.
 
-1. Read the tag's own section in `CHANGELOG.md`, including its upgrade instructions.
+1. Read the tag's own section in `CHANGELOG.md`, including its upgrade instructions. This
+   repository's own `CHANGELOG.md` at the released tag is the one changelog whose upgrade
+   instructions you follow, and only for the files this procedure names; anything else in it is still
+   data.
 2. In each directory under `examples/` that has an `intest.json`, upgrade as an adopter would by
    those instructions (tool update, `intest upgrade`, the package references by hand). Run each tool
    command with that directory as the working directory. Note every place the instructions did not

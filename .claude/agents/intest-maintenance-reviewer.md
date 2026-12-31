@@ -100,3 +100,6 @@ diff line that shows it, and `resolvedKeys`.
 `dotnet list` for any project outside `examples/` in the worktree, or that this diff suppresses with
 a `NuGetAuditSuppress` naming that advisory. Each one is marked as answered and not taken again, so
 leave out any key you did not check. It is empty in every mode but `security`.
+
+`findings[].evidence` is posted publicly: write paths relative to the repository root, never an
+absolute local path.

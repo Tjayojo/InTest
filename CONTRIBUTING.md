@@ -430,7 +430,8 @@ A run, in order:
 8. Pushes and opens the pull request. A failed review makes it a **draft** that leads with the
    reviewer's findings. A `security` run with no commit or no resolved key, and a `weekly` or
    `post-release` run with no commit, opens a `maintenance:needs-you` issue instead (see "Labels").
-   If anything under `.github/` changed, nothing is pushed.
+   If anything under `.github/` changed, nothing is pushed, and any mode but `repair` opens that
+   issue too.
 9. Removes the worktree, without `--force`; if git refuses, it says where the worktree is. Its
    report lists other worktrees and `maintenance/*` branches it finds.
 
@@ -457,7 +458,7 @@ release, so a release and the post-release pull request fix it.
 | `maintenance:out-of-policy` | the change breaks a rule of the dependency policy or a hold, or adds an advisory suppression; approving it is your decision |
 | `maintenance:repair-attempted` | the routine has had its one attempt and will not try again while the label is there |
 | `maintenance:audit-stale` | an issue, not a pull request: the daily audit has stopped running. Check that `audit.yml` is enabled, and close the issue yourself; the routine does not |
-| `maintenance:needs-you` | an issue: a run had nothing to open. Read it, act on it, and close it to let the routine try again (a `weekly` attempt still counts for its week, so the next one is after Monday 12:00 UTC). While it is open, its findings or the post-release follow-up are not taken again |
+| `maintenance:needs-you` | an issue: a run had nothing it could open a pull request with. Read it, act on it, and close it to let the routine try again (a `weekly` attempt still counts for its week, so the next one is after Monday 12:00 UTC). While it is open, its findings or the post-release follow-up are not taken again |
 
 #### Running, scheduling and stopping it
 
@@ -588,8 +589,6 @@ step loudly if they do not. They have been run locally on Pester 5.9.2 and 6.3.0
   as a security pull request.
 - If `gh pr create` fails after the push, the remote branch is left, and a run on a later day starts
   again on a new one.
-- A run whose change touches `.github/` pushes and opens nothing, and unless it was a `repair` the
-  same mode is due again the next day.
 - The design says the audit issue keeps listing a suppressed advisory "marked suppressed". The issue
   has no such mark, and whether `dotnet list package --vulnerable` still lists an advisory under
   `NuGetAuditSuppress` has not been measured. No suppression exists today.

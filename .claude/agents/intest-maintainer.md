@@ -73,4 +73,5 @@ Out of policy: <the rule an out-of-policy fix or suppression breaks, or none>
 ```
 
 Then say what changed and why, what you ran with its real output (counts and errors, not whole
-logs), and what you did not run.
+logs), and what you did not run. The report is posted publicly: write paths relative to the
+repository root, never an absolute local path.

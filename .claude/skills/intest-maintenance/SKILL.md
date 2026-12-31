@@ -9,7 +9,8 @@ argument-hint: "[--dry-run] [--mode <security|repair|post-release|weekly>]"
 Arguments: `$ARGUMENTS`
 
 You run unattended. Do at most one mode, end at a pull request (or at the issue step 8 describes),
-and report what you did. The design is `docs/superpowers/specs/2026-12-31-maintenance-routine-design.md`.
+and report what you did. The design is
+`docs/superpowers/specs/2026-12-31-maintenance-routine-design.md`.
 
 ## Rules
 
@@ -36,7 +37,10 @@ and report what you did. The design is `docs/superpowers/specs/2026-12-31-mainte
 where an "already exists" error is success.
 
 **Text for `gh`.** Write bodies and comments to a file in the system temp directory with the Write
-tool, outside the worktree, and pass it with `--body-file`.
+tool, outside the worktree, and pass it with `--body-file`. The repository is public, and command
+output can carry the account name in a path: before writing any body or comment, rewrite every
+absolute local path to one relative to the repository root, or to `<temp>` or `<home>` for anything
+outside it, and never include a machine name or a local user name.
 
 ## Steps
 
@@ -135,8 +139,8 @@ The procedures, for reference: [security](procedures/security.md), [repair](proc
 [post-release](procedures/post-release.md), [weekly](procedures/weekly.md). The agent reads the one
 for its mode; you do not carry them out.
 
-A missing or unreadable verdict is `fail`, with `resolvedKeys` empty. `resolvedKeys` is that of the
-last completed review.
+A missing or unreadable verdict is `fail`. `resolvedKeys` comes from the last review that was run
+(the re-review if there was one), and is empty if that review did not complete.
 
 ### 8. Push and open the pull request
 
@@ -159,15 +163,21 @@ maintenance:needs-you`, with a title naming the mode and date and a body file ho
 - the reviewer's findings;
 - if there are commits, the name of the local branch `<branch>` (it stays in the repository after
   the worktree is removed);
-- the line "Close this issue to let the routine try again.";
-- the markers: `security`, one line `<!-- finding:<Key> -->` for every key the run was given;
-  `weekly` or `post-release`, the line `<!-- mode:<mode> -->`.
+- the markers, as below;
+- as the last line: in `security` and `post-release`, "Close this issue to let the routine try
+  again."; in `weekly`, "The routine tries again next week; closing this issue does not bring that
+  forward."
+
+The markers are: in `security`, one line `<!-- finding:<Key> -->` for every key the run was given;
+in `weekly` or `post-release`, the line `<!-- mode:<mode> -->`.
 
 Then go to step 9.
 
 Otherwise, before any push, `git -C <path> diff --name-only origin/main...HEAD -- .github` (repair:
 `origin/<branch>...HEAD`). If it prints anything, push nothing: a pushed workflow change can run.
-Report it (for repair, still comment as below, saying nothing was pushed) and go to step 9.
+Report it. For any mode but repair, open the `maintenance:needs-you` issue exactly as above, same
+markers, saying that the change touched `.github/` and was not pushed. For repair, still comment as
+below, saying nothing was pushed. Then go to step 9.
 
 `summary` begins with `Addresses:` and `Out of policy:`. A pull request is out of policy when the
 second says anything but `none`, or the diff adds a `NuGetAuditSuppress`. The `Addresses:` line is

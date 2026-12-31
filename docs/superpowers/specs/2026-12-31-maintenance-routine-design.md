@@ -165,7 +165,7 @@ it finds, not from the day it expected to run on, so a missed day costs a day an
 It runs daily and does nothing unless one of these is true:
 
 - a week's updates are due: Dependabot's Monday run has happened and no update PR from this
-  routine has been opened since;
+  routine has been opened since, nor a weekly needs-you issue this week;
 - the `[daily-audit]` issue is open with a **shipped** finding, on `main` outside `examples/`, that
   no security PR, open or closed, and no open needs-you issue addresses (a deprecation with no
   supported replacement is only listed and does not count);
