@@ -1,7 +1,9 @@
 # InTest maintenance routine — design
 
 **Status:** approved; implemented by `docs/superpowers/plans/2026-12-31-maintenance-routine.md`.
-Its Phase 1 (detection and reporting) is built; Phase 2 (the scheduled routine) is not yet.
+Phase 1 (detection and reporting) and Phase 2 (the scheduled routine) are implemented. Still
+unproven: a run that opens a pull request, the workflow launching, and an unattended scheduled run
+(`CONTRIBUTING.md`'s "Maintenance" holds the current state).
 
 ## Intent
 
@@ -152,7 +154,9 @@ everywhere — is what turned two fixture advisories into a four-week outage of 
 A scheduled Claude run on the maintainer's own machine, using the `Dexom-GH` GitHub login that
 machine already has. That is the arrangement the `1.0.0` release used: the account can push and
 open a PR, cannot approve or merge its own, and so every PR it opens is one the owner account can
-review. No new credential or repository secret is introduced.
+review. No new credential or repository secret is introduced. The command refuses to run when the
+active login is the repository owner. It judges and edits only a fresh worktree of `origin/main`,
+while its own files (skill, procedures, agents, workflow, scripts) come from the checkout it runs in.
 
 The run only happens while that machine is on. Detection does not depend on it (`[daily-audit]`
 runs in GitHub Actions), and the run is written to catch up: it decides what to do from the state
@@ -162,7 +166,8 @@ It runs daily and does nothing unless one of these is true:
 
 - a week's updates are due: Dependabot's Monday run has happened and no update PR from this
   routine has been opened since;
-- the `[daily-audit]` issue is open with a **shipped** finding that has no open PR addressing it;
+- the `[daily-audit]` issue is open with a **shipped** finding that no security PR, open or closed,
+  addresses (a deprecation with no supported replacement is only listed and does not count);
 - a release needs its follow-up (`[post-release-pr]`).
 
 When it acts, it produces **one consolidated PR**, never several:
@@ -234,9 +239,11 @@ prompt. (`skills/` at the repository root is for adopters and is not where these
   requires. A reviewer handed a summary checks whether the summary's edits landed; one handed the
   artifact checks whether the change works. Dependabot's malformed #59 is the kind of fix this
   exists to stop before a PR is opened.
-- **A saved Claude workflow** that fixes the order: decide what is due, implement, review, allow
-  the implementer one repair if the review finds something, then open the PR. A single prompt would
-  have to remember to review its own work; a workflow cannot skip the step.
+- **A saved Claude workflow**, `intest-maintenance-run`, that fixes the order: implement, review,
+  allow the implementer one repair if the review finds something, review again. The command decides
+  what is due before it and opens the PR after it. It is not named after the command because a saved
+  workflow is also run as `/<name>`. A single prompt would have to remember to review its own work;
+  a workflow cannot skip the step.
 
 **One writer at a time.** Only the implementer changes files, and the reviewer runs after it, never
 beside it. Concurrent writers in one checkout have duplicated edits and broken the build here
