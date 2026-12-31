@@ -1,0 +1,27 @@
+<Project>
+  <!-- [packable-means-shipped] (docs/superpowers/plans/2026-12-31-maintenance-routine.md): a NuGet
+       audit finding (NU1901-NU1904, low to critical) fails the build in a project that ships, and
+       only warns in one that cannot be packed. "Ships" is defined mechanically as "packable": every
+       project under samples/, tests/ and examples/ sets IsPackable to false and none of the five
+       under src/ does, so a new packed project is strict with no edit here. Without this,
+       TreatWarningsAsErrors turns an advisory reaching only a sample API into a solution that will
+       not restore. AuditSeverityTests guards both halves.
+
+       This is a .targets file and not part of Directory.Build.props because IsPackable is set in
+       each project's body, which MSBuild evaluates after the props file and before this one: in
+       props the condition would still see it unset.
+
+       Measured 2026-12-31 in a worktree at 65957a7 (main before the advisories were pinned), with
+       an isolated NUGET_PACKAGES and a forced `dotnet restore <project>`:
+         samples/Orders.Api, without this file -> exit 1, "error NU1903: Warning As Error: Package
+           'Microsoft.Bcl.Cryptography' 10.0.2 has a known high severity vulnerability"
+         samples/Orders.Api, with this file    -> exit 0, "warning NU1903", same package
+         src/InTest.Runtime, with this file and a YamlDotNet 16.3.0 reference added -> exit 1,
+           "error NU1903: Warning As Error: Package 'YamlDotNet' 16.3.0 has a known high severity
+           vulnerability"
+       Only NU1903 was observed; the other three severities are covered by the same list, not
+       measured. -->
+  <PropertyGroup Condition="'$(IsPackable)' == 'false'">
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);NU1901;NU1902;NU1903;NU1904</WarningsNotAsErrors>
+  </PropertyGroup>
+</Project>

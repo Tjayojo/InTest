@@ -2,7 +2,8 @@
 #
 # Two ecosystems only — the two this repository actually has:
 #   - `nuget`: Directory.Packages.props (central package management, no packages.lock.json).
-#   - `github-actions`: the SHA-pinned actions in .github/workflows/build-and-test.yml.
+#   - `github-actions`: the SHA-pinned actions in .github/workflows/ (audit.yml,
+#     build-and-test.yml, pack.yml and release.yml).
 #
 # What this file does NOT cover, on purpose: `global.json` pins the .NET SDK at 10.0.400
 # ([pin-the-sdk], docs/superpowers/plans/2026-08-22-intest-ci.md). Dependabot has no
@@ -67,7 +68,44 @@ updates:
     # this task named explicitly). Security-update PRs are exempt from this cap by Dependabot's own
     # design and are not throttled by it.
     open-pull-requests-limit: 5
+    # Every ignore here uses `update-types`, never `versions`, so that none of them can suppress a
+    # security update. That rests on dependabot-core's source, not on GitHub's documentation, which
+    # says the equivalent only for `allow`, not for `ignore`:
+    # `common/lib/dependabot/config/ignore_condition.rb` in github.com/dependabot/dependabot-core
+    # begins `ignored_versions` with `return versions if security_updates_only` (read 2026-12-31),
+    # so a security update honours an explicit `versions` list and never applies `update_types`.
+    # HoldsFileTests.NoDependabotIgnoreUsesAVersionRange enforces it. What is held, and until when,
+    # is listed in scripts/maintenance/holds.json.
     ignore:
+      # The .NET servicing-line packages stay on their 10.0.x major. Lift when the projects move
+      # off net10.0. See scripts/maintenance/holds.json.
+      - dependency-name: "Microsoft.Extensions.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.AspNetCore.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.EntityFrameworkCore.*"
+        update-types: ["version-update:semver-major"]
+      # Two transitive security pins in samples/ (see Directory.Packages.props): a major of either
+      # is not wanted for its own sake. Lift when the parent resolves a fixed version and the pin
+      # is removed. See scripts/maintenance/holds.json.
+      - dependency-name: "Microsoft.Bcl.Cryptography"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "YamlDotNet"
+        update-types: ["version-update:semver-major"]
+      # The CLI's parser. A new major is a deliberate upgrade, not a routine bump; lift by doing
+      # that upgrade. See scripts/maintenance/holds.json.
+      - dependency-name: "System.CommandLine"
+        update-types: ["version-update:semver-major"]
+      # Coupled to the ApiDescription.Server pin below. Lift only together with it. See
+      # scripts/maintenance/holds.json.
+      - dependency-name: "Swashbuckle.AspNetCore"
+        update-types: ["version-update:semver-major"]
+      # NSwag 14.8 is held (the reason is beside its pins in Directory.Packages.props and in
+      # scripts/maintenance/holds.json). Ignoring minor and major holds 14.8 and later for version
+      # updates while still letting 14.7.x patches and any security update through. Lift when
+      # regenerating samples/Inventory.Api/Inventory.Api.json is accepted.
+      - dependency-name: "NSwag.*"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
       # Microsoft.Extensions.ApiDescription.Server is coupled to Swashbuckle.AspNetCore through
       # the Microsoft.OpenApi version its build-time tool loads, and Dependabot cannot see that
       # relationship — it bumped this package alone, CI stayed green because no job builds
@@ -78,8 +116,19 @@ updates:
       # still wanted, and a blanket ignore would also silence a security advisory, which is the
       # one thing this file must never do. Remove this entry when Swashbuckle ships a stable
       # release bringing Microsoft.OpenApi 2.12 or later.
+      #
+      # Changed 2026-12-31. The `versions: [">=10.0.12"]` form described above was chosen believing
+      # it could not silence an advisory, but by the source line at the top of this list it did
+      # suppress security updates for 10.0.12 and later. With the pin at 10.0.11 every newer version
+      # is at or above 10.0.12, so ignoring all three semver levels is identical for version
+      # updates. The consequence: a security update PR for this package can now arrive, and it will
+      # fail the samples build because of the Swashbuckle coupling - the right signal for a human
+      # to resolve the pair together.
       - dependency-name: "Microsoft.Extensions.ApiDescription.Server"
-        versions: [">=10.0.12"]
+        update-types:
+          - "version-update:semver-patch"
+          - "version-update:semver-minor"
+          - "version-update:semver-major"
     # "chore:" already appears in this repo's history for dependency-adjacent maintenance
     # (`5fccdb4 chore: ownership transfer cleanup ... package metadata`,
     # `546904b chore: solution skeleton with pinned dependencies`) — reusing it here follows the
@@ -215,20 +264,20 @@ updates:
           - "NSwag.*"
 
   # -------------------------------------------------------------------------------------------
-  # GitHub Actions: every action build-and-test.yml uses is pinned by commit SHA with a trailing
+  # GitHub Actions: every action the workflows use is pinned by commit SHA with a trailing
   # `# vX.Y.Z` comment, per [pin-actions-by-sha] (docs/superpowers/plans/2026-08-22-intest-ci.md).
-  # `directory: "/"` scans .github/workflows/ for `uses:` lines; there is only one workflow file
-  # today (build-and-test.yml) and all three actions it uses (actions/checkout, actions/setup-
-  # dotnet, actions/cache) are already SHA-pinned, so there is nothing here for Dependabot to
-  # convert away from a tag — see the file header above for how the SHA-pin/comment-update
-  # behaviour was confirmed.
+  # `directory: "/"` scans .github/workflows/ for `uses:` lines; all six actions used across
+  # audit.yml, build-and-test.yml, pack.yml and release.yml (actions/checkout, actions/setup-dotnet,
+  # actions/cache, actions/upload-artifact, actions/download-artifact, NuGet/login) are already
+  # SHA-pinned, so there is nothing here for Dependabot to convert away from a tag — see the file
+  # header above for how the SHA-pin/comment-update behaviour was confirmed.
   # -------------------------------------------------------------------------------------------
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
       interval: "weekly"
       day: "monday"
-    # Three actions total, all independent (no coupling guard, no shared upstream release train
+    # Six actions total, all independent (no coupling guard, no shared upstream release train
     # the way MSTest.* has) — a cap of 5 is already more headroom than the ecosystem can use.
     open-pull-requests-limit: 5
     # "ci:" is this repo's existing prefix for changes to build-and-test.yml itself

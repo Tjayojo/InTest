@@ -68,6 +68,9 @@ dotnet test tests/InTest.Cli.Tests --filter "FullyQualifiedName~CSharpLiteralTes
 dotnet run --project src/InTest.Cli -- init --name Orders.ApiTests --spec ../orders.json
 dotnet run --project src/InTest.Cli -- generate --project <dir>
 dotnet run --project src/InTest.Cli -- fixtures repair --project <dir>
+
+# The maintenance scripts' tests (needs Pester 5 or later; see CONTRIBUTING.md's "Maintenance").
+pwsh -NoProfile -Command "Invoke-Pester -Path scripts/maintenance/tests -CI"
 ```
 
 Golden file update (writes the **source** copy, then asserts `Inconclusive` — rebuild and re-run
@@ -177,6 +180,11 @@ uses is pinned by commit SHA — see CONTRIBUTING.md's dependency policy.
   shallow git clone — MinVer would otherwise silently compute a plausible-looking but wrong
   version there. See `CONTRIBUTING.md`'s "Branching and how a release is cut" for the full
   explanation of both.
+- `Directory.Build.targets` makes NuGet audit findings (`NU1901`–`NU1904`) warnings where
+  `IsPackable` is `false`; they stay errors in the five projects under `src/`
+  (`[packable-means-shipped]`, explained in the file). The daily audit reports what is only warned
+  about. The routine around it (response times, what to do when the audit issue opens, holds) is
+  CONTRIBUTING.md's "Maintenance" section.
 - The scaffold's `InTest.Runtime.MSTest` reference is **not** a hardcoded literal — `InitCommand.cs`
   interpolates `CliVersion.Current` (`[scaffold-reads-itself]`, same plan), so whatever version the
   running CLI was built as is exactly what a freshly scaffolded project references. This is the

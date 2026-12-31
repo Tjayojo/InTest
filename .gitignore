@@ -21,6 +21,8 @@ artifacts/
 ## Test results
 [Tt]est[Rr]esult*/
 *.trx
+# `Invoke-Pester -CI` writes this into the current directory.
+testResults.xml
 *.coverage
 *.coveragexml
 coverage.json

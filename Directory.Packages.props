@@ -58,11 +58,17 @@
          and not one of them is a CS error, because nothing is wrong with the C#. Grep the first
          line, not the count.
 
-         Note also how it got in: the `ignore` above is scoped `>=10.0.12`, so Dependabot cannot
-         have proposed this, which means some path the ignore does not cover can still reach this
-         line. If that recurs, the fix is upstream of this file, not another version here. -->
+         Note also how it got in: the `ignore` then covered `>=10.0.12`, so Dependabot cannot have
+         proposed that bump, which means some path the ignore does not cover can still reach this
+         line. If that recurs, the fix is upstream of this file, not another version here. The
+         ignore now uses `update-types` instead of that range; .github/dependabot.yml says why. -->
     <PackageVersion Include="Microsoft.Extensions.ApiDescription.Server" Version="10.0.11" />
     <PackageVersion Include="Swashbuckle.AspNetCore" Version="10.3.1" />
+    <!-- NSwag held below 14.8.0: it builds cleanly but rewrites the `x-generator` stamp in the
+         committed samples/Inventory.Api/Inventory.Api.json (measured 2026-12-31). Lift when
+         regenerating that file is accepted. The `NSwag.*` `update-types` ignore in
+         .github/dependabot.yml covers version updates (not security updates); remove it together
+         with the entry in scripts/maintenance/holds.json. -->
     <PackageVersion Include="NSwag.AspNetCore" Version="14.7.1" />
     <PackageVersion Include="NSwag.MSBuild" Version="14.7.1" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.16" />

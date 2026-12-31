@@ -1,0 +1,67 @@
+[
+  {
+    "id": "Microsoft.Extensions.*",
+    "kind": "major",
+    "reason": "These follow .NET's 10.0.x servicing train, the same major as the net10.0 target.",
+    "liftWhen": "The projects move off net10.0.",
+    "explainedAt": ".github/dependabot.yml"
+  },
+  {
+    "id": "Microsoft.AspNetCore.*",
+    "kind": "major",
+    "reason": "These follow .NET's 10.0.x servicing train, the same major as the net10.0 target.",
+    "liftWhen": "The projects move off net10.0.",
+    "explainedAt": ".github/dependabot.yml"
+  },
+  {
+    "id": "Microsoft.EntityFrameworkCore.*",
+    "kind": "major",
+    "reason": "These follow .NET's 10.0.x servicing train, the same major as the net10.0 target.",
+    "liftWhen": "The projects move off net10.0.",
+    "explainedAt": ".github/dependabot.yml"
+  },
+  {
+    "id": "Microsoft.Bcl.Cryptography",
+    "kind": "major",
+    "reason": "It is a transitive pin for GHSA-jhxf-6qff-p2jg in the samples, not a dependency taken for its own sake.",
+    "liftWhen": "Its parent resolves a fixed version, and the pin is removed.",
+    "explainedAt": "Directory.Packages.props"
+  },
+  {
+    "id": "YamlDotNet",
+    "kind": "major",
+    "reason": "It is a transitive pin for GHSA-r5w3-c3gf-w53h in a sample, not a dependency taken for its own sake.",
+    "liftWhen": "Its parent resolves a fixed version, and the pin is removed.",
+    "explainedAt": "Directory.Packages.props"
+  },
+  {
+    "id": "System.CommandLine",
+    "kind": "major",
+    "reason": "It releases on its own 2.x line, so the next major of the CLI's parser is a separate upgrade and not servicing.",
+    "liftWhen": "A deliberate upgrade of the CLI's parser.",
+    "explainedAt": ".github/dependabot.yml"
+  },
+  {
+    "id": "Swashbuckle.AspNetCore",
+    "kind": "major",
+    "reason": "It is coupled to Microsoft.Extensions.ApiDescription.Server through the Microsoft.OpenApi version both load.",
+    "liftWhen": "Taken together with the ApiDescription.Server pin.",
+    "explainedAt": "Directory.Packages.props"
+  },
+  {
+    "id": "Microsoft.Extensions.ApiDescription.Server",
+    "kind": "from-version",
+    "from": "10.0.12",
+    "reason": "Its build-time tool from 10.0.12 requires a newer Microsoft.OpenApi than Swashbuckle resolves, which breaks samples/Orders.Api.",
+    "liftWhen": "Swashbuckle resolves Microsoft.OpenApi 2.12 or later.",
+    "explainedAt": "Directory.Packages.props"
+  },
+  {
+    "id": "NSwag.*",
+    "kind": "from-version",
+    "from": "14.8.0",
+    "reason": "14.8.0 rewrites the x-generator stamp in the committed samples/Inventory.Api/Inventory.Api.json.",
+    "liftWhen": "Regenerating samples/Inventory.Api/Inventory.Api.json is accepted.",
+    "explainedAt": "Directory.Packages.props"
+  }
+]
