@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "intestVersion": "0.1.0-preview.2",
+  "intestVersion": "1.0.0",
   "spec": { "source": "../../samples/Orders.Api/Orders.Api.json", "producer": "auto" },
   "project": {
     "name": "Orders.ApiTests.NUnit",

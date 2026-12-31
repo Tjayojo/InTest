@@ -8,14 +8,14 @@
     <InTestSpecSource>../../samples/Orders.Api/Orders.Api.json</InTestSpecSource>
   </PropertyGroup>
   <ItemGroup>
-     <PackageReference Include="xunit.v3" Version="4.0.0" />
-     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.9.0" />
+     <PackageReference Include="xunit.v3" Version="4.0.4" />
+     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
      <PackageReference Include="Shouldly" Version="4.3.0" />
      <!-- The xUnit adapter ProjectReferences the neutral InTest.Runtime package and
           brings it in transitively, so only this one reference is scaffolded — both
           packages declare types in namespace InTest.Runtime, so nothing downstream (the
           template, testBaseClass) needs to know two packages are involved. -->
-     <PackageReference Include="InTest.Runtime.xUnit" Version="0.1.0-preview.2" />
+     <PackageReference Include="InTest.Runtime.xUnit" Version="1.0.0" />
   </ItemGroup>
   <ItemGroup>
     <Content Include="Generated/spec-schemas.json" Link="spec-schemas.json" CopyToOutputDirectory="PreserveNewest" />

@@ -8,10 +8,10 @@
     <InTestSpecSource>../../samples/Orders.Api/Orders.Api.json</InTestSpecSource>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="MSTest.TestFramework" Version="4.3.3" />
-    <PackageReference Include="MSTest.TestAdapter" Version="4.3.3" />
-    <PackageReference Include="MSTest.Analyzers" Version="4.3.3" />
-    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.9.0" />
+    <PackageReference Include="MSTest.TestFramework" Version="4.5.3" />
+    <PackageReference Include="MSTest.TestAdapter" Version="4.5.3" />
+    <PackageReference Include="MSTest.Analyzers" Version="4.5.3" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
     <PackageReference Include="Shouldly" Version="4.3.0" />
     <!-- A generated project references the adapter package matching project.framework, not the
          neutral InTest.Runtime directly — InTest.Runtime.MSTest pulls InTest.Runtime transitively
@@ -19,9 +19,8 @@
          adapter package existed on nuget.org yet at 0.1.0-preview.1; now that
          InTest.Runtime.MSTest is published too, this follows `intest upgrade`'s own migration
          note (`intest upgrade` reports the drift but does not rewrite this file — see
-         UpgradeCommand.DetectLegacyRuntimeReferenceMigration). Bump back to a plain 0.x once a
-         stable release replaces the preview. -->
-    <PackageReference Include="InTest.Runtime.MSTest" Version="0.1.0-preview.2" />
+         UpgradeCommand.DetectLegacyRuntimeReferenceMigration). -->
+    <PackageReference Include="InTest.Runtime.MSTest" Version="1.0.0" />
   </ItemGroup>
   <ItemGroup>
     <Content Include="Generated/spec-schemas.json" Link="spec-schemas.json" CopyToOutputDirectory="PreserveNewest" />

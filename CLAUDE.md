@@ -15,14 +15,15 @@ past that tag. `0.1.0-preview.2`, pushed by `release.yml`'s trusted publishing, 
 to publish all five, and the first to publish the three adapters at all. `examples/` now holds **six**
 committed projects — Catalog and Orders, each under MSTest, xUnit and NUnit — every one
 referencing its respective published adapter package (`InTest.Runtime.MSTest`,
-`InTest.Runtime.xUnit` or `InTest.Runtime.NUnit`) at `0.1.0-preview.2` and getting `InTest.Runtime`
+`InTest.Runtime.xUnit` or `InTest.Runtime.NUnit`) at `1.0.0` and getting `InTest.Runtime`
 transitively at the identical version, which is the §3 compatibility contract holding against real
 published packages rather than a local build (verified with `dotnet list package
 --include-transitive`, not assumed).
 One thing the `0.1.0-preview.2` publish measured and is worth knowing before you conclude a release is
 broken: the packages were live on nuget.org's flat-container API roughly **four minutes** before
 `dotnet tool install` could resolve them, failing with "not found in NuGet feeds" in between.
-That is registration-index lag behind the content endpoint, not a failed push.
+The `1.0.0` publish measured the same lag longer: installable roughly **seven minutes** after the
+push. That is registration-index lag behind the content endpoint, not a failed push.
 
 **Canonical statement, referenced rather than repeated elsewhere in this file and in README.md /
 docs/getting-started.md:** `examples/` and `InTest.Golden.Tests` are not redundant with each other.
