@@ -185,6 +185,8 @@ switch ($action) {
     }
     'update' { $body | Invoke-Gh issue edit $number --repo $Repo --body-file - }
     'close' {
-        Invoke-Gh issue close $number --repo $Repo --comment "Both audited refs are clean as of ``$MainSha``."
+        $clean = $TagName ? "``main`` at ``$MainSha`` and release ``$TagName`` are both clean." :
+        "``main`` at ``$MainSha`` is clean. No release tag was audited."
+        Invoke-Gh issue close $number --repo $Repo --comment $clean
     }
 }
