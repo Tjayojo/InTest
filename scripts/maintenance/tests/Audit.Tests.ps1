@@ -116,6 +116,12 @@ Describe 'ConvertFrom-PackageListJson' {
             Should -Throw '*Restore failed.*'
     }
 
+    It 'throws when the report covers no project, rather than reading it as clean' {
+        $json = '{ "version": 1, "projects": [] }'
+        { ConvertFrom-PackageListJson -Json $json -Kind vulnerable -TreeRoot $root -Ref main } |
+            Should -Throw '*no usable result*'
+    }
+
     It 'throws when a project is outside TreeRoot' {
         { ConvertFrom-PackageListJson -Json $clean -Kind vulnerable -TreeRoot 'D:/elsewhere' -Ref main } |
             Should -Throw '*not under*'
@@ -180,6 +186,41 @@ Describe 'Merge-AuditFindings' {
         $e[0].State | Should -Be 'fixed-on-main-unreleased'
         $e[0].OnMain | Should -BeFalse
         $e[0].OnTag | Should -BeTrue
+    }
+
+    It 'drops a fixture finding that only the release still has, keeping a shipped one' {
+        $tag = @(
+            New-Finding 'samples/S/S.csproj' 'Fix' -Ref 'v1.0.0'
+            New-Finding 'src/A/A.csproj' 'Ship' -Ref 'v1.0.0'
+            New-Finding 'samples/S/S.csproj' 'Ship' -Ref 'v1.0.0'
+        )
+        $e = @(Merge-AuditFindings -Main @() -Tag $tag -ScaffoldPinIds @())
+        $e.PackageId | Should -Be @('Ship')
+        $e[0].Classification | Should -Be 'shipped'
+        $e[0].Projects | Should -Be @('samples/S/S.csproj', 'src/A/A.csproj')
+    }
+
+    It 'classifies a scaffold pin found only in tests as shipped' {
+        $main = New-Finding 'tests/X/X.csproj' 'NUnit'
+        (Merge-AuditFindings -Main @($main) -ScaffoldPinIds @('NUnit')).Classification |
+            Should -Be 'shipped'
+    }
+
+    It 'keeps the distinct resolved versions, and is transitive only if every finding is' {
+        $main = @(
+            New-Finding 'src/A/A.csproj' 'P'
+            New-Finding 'src/B/B.csproj' 'P'
+            New-Finding 'src/C/C.csproj' 'P'
+        )
+        $main[0].ResolvedVersion = '2.0.0'
+        $main | ForEach-Object { $_.IsTransitive = $true }
+        $e = Merge-AuditFindings -Main $main -ScaffoldPinIds @()
+        $e.Versions | Should -Be @('1.0.0', '2.0.0')
+        , $e.Versions | Should -BeOfType [string[]]
+        $e.IsTransitive | Should -BeTrue
+
+        $main[1].IsTransitive = $false
+        (Merge-AuditFindings -Main $main -ScaffoldPinIds @()).IsTransitive | Should -BeFalse
     }
 
     It 'returns nothing when both refs are clean, including when passed $null' {
@@ -258,6 +299,26 @@ Describe 'the issue body' {
         $body | Should -Match '\| Abc .*\| 2026-12-02 \| 2026-12-04 \| 2026-12-09 \|'
         $body | Should -Match '\| Zed .*\| unknown \| unknown \| unknown \|'
         $body | Should -Match '\| Fix .*\| unknown \| - \| - \|'
+    }
+
+    It 'shows the version, marks a transitive entry and says how to find its parent' {
+        $entry = New-Entry -PackageId 'Deep' -Key 'GHSA-d|Deep'
+        $entry | Add-Member Versions ([string[]]@('1.0.0', '2.0.0'))
+        $entry | Add-Member IsTransitive $true
+        $direct = New-Entry -PackageId 'Top' -Key 'GHSA-t|Top'
+        $direct | Add-Member Versions ([string[]]@('3.0.0'))
+        $direct | Add-Member IsTransitive $false
+        $text = Format-AuditIssueBody -Entries $entry, $direct -MainSha a `
+            -GeneratedAt ([datetime]'2026-12-05')
+
+        $text | Should -Match '\| Package \| Version \| Severity \|'
+        $text | Should -Match '\| Deep \| 1\.0\.0<br>2\.0\.0 \(transitive\) \|'
+        $text | Should -Match '\| Top \| 3\.0\.0 \| high \|'
+        $text | Should -Match 'dotnet nuget why src/A/A\.csproj Deep'
+        $text | Should -Not -Match 'dotnet nuget why \S+ Top'
+        $read = Read-AuditIssueMarker -Body $text
+        $read[0].Versions | Should -Be @('1.0.0', '2.0.0')
+        $read[0].IsTransitive | Should -BeTrue
     }
 
     It 'says when no release tag was audited' {

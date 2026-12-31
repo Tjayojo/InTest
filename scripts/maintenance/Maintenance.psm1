@@ -36,7 +36,8 @@ function ConvertFrom-PackageListJson {
     # A command that could not read the projects still writes well-formed JSON, with `problems` and
     # no `projects` (measured: `dotnet list` whose implicit restore failed). Never "clean".
     $errors = @($report.problems | Where-Object level -EQ 'error')
-    if ($errors.Count -gt 0 -or $null -eq $report.projects) {
+    # An empty `projects` covered nothing, so it is no more "clean" than a missing one.
+    if ($errors.Count -gt 0 -or $null -eq $report.projects -or @($report.projects).Count -eq 0) {
         throw "dotnet list package reported no usable result: $($errors.text -join '; ')"
     }
 
@@ -116,6 +117,10 @@ function Merge-AuditFindings {
                 (Get-FindingClassification $_ -ScaffoldPinIds $ScaffoldPinIds) -eq 'shipped'
             }).Count -gt 0
 
+        # [tag-only-fixture-is-noise]: a fixture finding needs no release, so once `main` is fixed
+        # there is nothing left to do, and listing it would hold the issue open until the next one.
+        if (-not $onMain -and -not $shipped) { continue }
+
         [pscustomobject]@{
             Key            = $group.Name
             PackageId      = $first.PackageId
@@ -130,6 +135,8 @@ function Merge-AuditFindings {
             Projects       = @($findings.Project | Sort-Object -Unique)
             FirstSeen      = $null
             State          = $onMain ? 'open' : 'fixed-on-main-unreleased'
+            Versions       = [string[]]@($findings.ResolvedVersion | Sort-Object -Unique)
+            IsTransitive   = @($findings | Where-Object { -not $_.IsTransitive }).Count -eq 0
         }
     }
 }
@@ -187,8 +194,8 @@ function Format-AuditIssueBody {
     $lines = @(
         "$audited Generated $(& $day $GeneratedAt)."
         ''
-        '| Package | Severity | Class | State | Projects | Advisory | Published | Ready PR by | Release by |'
-        '|---|---|---|---|---|---|---|---|---|'
+        '| Package | Version | Severity | Class | State | Projects | Advisory | Published | Ready PR by | Release by |'
+        '|---|---|---|---|---|---|---|---|---|---|'
     )
 
     foreach ($entry in $sorted) {
@@ -202,6 +209,7 @@ function Format-AuditIssueBody {
 
         $cells = @(
             $entry.PackageId
+            (($entry.Versions -join '<br>') + ($entry.IsTransitive ? ' (transitive)' : ''))
             $entry.Severity
             $entry.Classification
             $entry.State
@@ -213,6 +221,16 @@ function Format-AuditIssueBody {
             ($due.ReleaseBy ? (& $day $due.ReleaseBy) : ($unknownRelease ? 'unknown' : '-'))
         )
         $lines += "| $($cells -join ' | ') |"
+    }
+
+    # The path that drags a transitive package in is not in `dotnet list` output; this prints it.
+    $transitive = @($sorted | Where-Object IsTransitive)
+    if ($transitive.Count -gt 0) {
+        $lines += ''
+        $lines += $transitive | ForEach-Object {
+            "- ``$($_.PackageId)`` is transitive; to see its parent: " +
+            "``dotnet nuget why $($_.Projects[0]) $($_.PackageId)``"
+        }
     }
 
     # -InputObject, not the pipeline: zero or one entry must still serialise as an array.
