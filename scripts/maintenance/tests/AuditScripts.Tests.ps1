@@ -63,11 +63,13 @@ AfterAll {
 }
 
 Describe 'dependency-audit.ps1' {
-    It 'fails and writes nothing when the tree cannot be restored' {
-        $empty = New-Item -ItemType Directory -Path (Join-Path $TestDrive 'empty')
+    It 'fails and writes nothing when the tree cannot be restored <switches>' -ForEach @(
+        @{ switches = @() }, @{ switches = @('-SkipExamples') }
+    ) {
+        $empty = New-Item -ItemType Directory -Force -Path (Join-Path $TestDrive 'empty')
         $out = Join-Path $TestDrive 'findings.json'
         $text = & pwsh -NoProfile -File $auditScript -TreeRoot $empty.FullName -Ref main `
-            -OutputPath $out 2>&1
+            -OutputPath $out @switches 2>&1
         $LASTEXITCODE | Should -Not -Be 0
         ($text -join "`n") | Should -Match 'dotnet restore InTest\.sln exited'
         Test-Path $out | Should -BeFalse

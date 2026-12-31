@@ -24,6 +24,18 @@
     unreadable report, ends the script non-zero with no output file: a partial list must never read
     as a shorter list of findings.
 
+    [tag-without-examples]: the release tag is audited with -SkipExamples, InTest.sln alone. At a
+    tag, examples/ still pins the PREVIOUS release (the bump to the new version is the post-release
+    pull request, after publish), so it describes the previous release's dependencies, not what the
+    tag shipped. Measured at tag 1.0.0: all 34 findings came from examples/. `main` keeps its
+    examples: there they resolve the latest published packages from nuget.org, the closest thing to an
+    adopter's view. One consequence: between a tag push and the post-release pull request, `main`'s
+    examples also pin the previous release, so a finding there is real signal that the bump is
+    pending.
+
+.PARAMETER SkipExamples
+    Audit InTest.sln only. For a release tag, see [tag-without-examples].
+
 .PARAMETER TreeRoot
     Root of the checkout to audit.
 
@@ -37,7 +49,8 @@
 param(
     [Parameter(Mandatory)][string]$TreeRoot,
     [Parameter(Mandatory)][string]$Ref,
-    [Parameter(Mandatory)][string]$OutputPath
+    [Parameter(Mandatory)][string]$OutputPath,
+    [switch]$SkipExamples
 )
 
 $ErrorActionPreference = 'Stop'
@@ -62,13 +75,16 @@ try {
 
     Restore-Target 'InTest.sln'
 
-    $examples = @(Get-ChildItem -LiteralPath 'examples' -Directory |
-            Where-Object { Test-Path (Join-Path $_.FullName 'intest.json') } |
-            Sort-Object Name |
-            ForEach-Object { "examples/$($_.Name)" })
-    # Zero examples means discovery no longer matches the tree, not that there is nothing to audit.
-    if ($examples.Count -eq 0) { throw "No examples/*/intest.json under $TreeRoot." }
-    foreach ($example in $examples) { Restore-Target $example }
+    $examples = @()
+    if (-not $SkipExamples) {
+        $examples = @(Get-ChildItem -LiteralPath 'examples' -Directory |
+                Where-Object { Test-Path (Join-Path $_.FullName 'intest.json') } |
+                Sort-Object Name |
+                ForEach-Object { "examples/$($_.Name)" })
+        # Zero examples means discovery no longer matches the tree, not nothing to audit.
+        if ($examples.Count -eq 0) { throw "No examples/*/intest.json under $TreeRoot." }
+        foreach ($example in $examples) { Restore-Target $example }
+    }
 
     $findings = foreach ($target in @('InTest.sln') + $examples) {
         foreach ($kind in 'vulnerable', 'deprecated') {
