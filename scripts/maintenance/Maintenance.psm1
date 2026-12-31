@@ -290,6 +290,106 @@ function Format-HeldBackChecklist {
     $lines -join "`n"
 }
 
+# How many packages `dotnet list package --outdated --highest-minor` offers an update for that
+# holds.json does not hold back.
+function Get-OutdatedInPolicyCount {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$Json,
+        [AllowEmptyCollection()][object[]]$Holds = @()
+    )
+
+    $report = $Json | ConvertFrom-Json
+    # As in ConvertFrom-PackageListJson: `problems` and no `projects` is not "nothing outdated".
+    $errors = @($report.problems | Where-Object level -EQ 'error')
+    if ($errors.Count -gt 0 -or $null -eq $report.projects -or @($report.projects).Count -eq 0) {
+        throw "dotnet list package reported no usable result: $($errors.text -join '; ')"
+    }
+
+    # Only `from-version` holds can match here: a `major` hold blocks a new major, and
+    # --highest-minor never offers one.
+    # shortcut: a package offered at or past `from` counts as held, although a version between the
+    # resolved one and `from` may exist (only the highest is listed); ask for all versions if that
+    # ever hides an update that matters.
+    $due = @($report.projects.frameworks.topLevelPackages | Where-Object {
+            $package = $_
+            $latest = $package.latestVersion -as [version]
+            # "Not found at the sources" is not a number; held-back-review.ps1 skips it too.
+            $latest -and -not ($Holds | Where-Object {
+                    $_.kind -eq 'from-version' -and $package.id -like $_.id -and
+                    $latest -ge [version]$_.from
+                })
+        })
+    @($due.id | Sort-Object -Unique).Count
+}
+
+# Which of the scheduled routine's modes are due, in the order it should take them
+# ([one-mode-per-run]: the caller takes the first). Every input is mandatory, so that a caller that
+# forgets one fails instead of reading it as "nothing".
+function Get-MaintenanceDue {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][datetime]$Now,
+        [Parameter(Mandatory)][AllowEmptyCollection()][datetime[]]$WeeklyPrCreatedAt,
+        [Parameter(Mandatory)][int]$OutdatedInPolicy,
+        # Not [AuditEntry[]]: entries read back from the issue's marker are plain JSON objects.
+        [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$AuditEntries,
+        [Parameter(Mandatory)][AllowEmptyCollection()][AllowEmptyString()][string[]]$SecurityPrBodies,
+        [Parameter(Mandatory)][AllowNull()][AllowEmptyString()][string]$LatestReleaseTag,
+        [Parameter(Mandatory)][bool]$ReleaseInstallable,
+        [Parameter(Mandatory)][string]$ExamplesVersion,
+        [Parameter(Mandatory)][bool]$PostReleasePrOpen,
+        [Parameter(Mandatory)][AllowEmptyCollection()][int[]]$FailingMaintenancePrs,
+        [Parameter(Mandatory)][AllowNull()][Nullable[datetime]]$LastAuditRunAt
+    )
+
+    $utc = $Now.ToUniversalTime()
+    # The latest Monday 12:00 UTC at or before now; DayOfWeek counts from Sunday = 0.
+    $weekStart = $utc.Date.AddDays( - (([int]$utc.DayOfWeek + 6) % 7)).AddHours(12)
+    if ($weekStart -gt $utc) { $weekStart = $weekStart.AddDays(-7) }
+
+    $modes = @()
+    $reasons = @()
+
+    # A closed, unmerged PR still carries the marker: the maintainer declined it, and
+    # [no-fix-in-policy] says the run does not ask twice.
+    $unanswered = @($AuditEntries | Where-Object {
+            $marker = "<!-- finding:$($_.Key) -->"
+            $_.Classification -eq 'shipped' -and $_.OnMain -and
+            -not ($SecurityPrBodies | Where-Object { $_.Contains($marker) })
+        })
+    if ($unanswered.Count -gt 0) {
+        $modes += 'security'
+        $reasons += "Shipped findings on main with no security PR: $($unanswered.Key -join ', ')."
+    }
+
+    if ($FailingMaintenancePrs.Count -gt 0) {
+        $modes += 'repair'
+        $reasons += "Maintenance PRs with a failing check: #$($FailingMaintenancePrs -join ', #')."
+    }
+
+    if ($LatestReleaseTag -and $LatestReleaseTag -ne $ExamplesVersion -and $ReleaseInstallable -and
+        -not $PostReleasePrOpen) {
+        $modes += 'post-release'
+        $reasons += "Release $LatestReleaseTag is installable and the examples use $ExamplesVersion."
+    }
+
+    $thisWeek = @($WeeklyPrCreatedAt | Where-Object { $_.ToUniversalTime() -ge $weekStart })
+    $fixture = @($AuditEntries | Where-Object { $_.Classification -eq 'fixture' -and $_.OnMain })
+    if ($thisWeek.Count -eq 0 -and ($OutdatedInPolicy -gt 0 -or $fixture.Count -gt 0)) {
+        $modes += 'weekly'
+        $reasons += "No weekly PR since Monday: $OutdatedInPolicy package(s) outdated in policy, " +
+        "$($fixture.Count) fixture finding(s) on main."
+    }
+
+    $stale = $null -eq $LastAuditRunAt -or ($utc - $LastAuditRunAt.ToUniversalTime()).TotalDays -gt 3
+    if ($stale) {
+        $reasons += 'The dependency audit has not completed a run in the last 3 days.'
+    }
+
+    [ordered]@{ Modes = [string[]]$modes; AuditStale = $stale; Reasons = [string[]]$reasons }
+}
+
 Export-ModuleMember -Function Get-ScaffoldPinIds, ConvertFrom-PackageListJson,
     Get-FindingClassification, Merge-AuditFindings, Get-ResponseDue, Format-AuditIssueBody,
-    Read-AuditIssueMarker, Format-HeldBackChecklist
+    Read-AuditIssueMarker, Format-HeldBackChecklist, Get-OutdatedInPolicyCount, Get-MaintenanceDue
