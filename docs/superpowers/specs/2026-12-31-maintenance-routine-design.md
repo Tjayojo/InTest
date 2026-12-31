@@ -178,8 +178,9 @@ When it acts, it produces **one consolidated PR**, never several:
 3. Fix advisories. Where a transitive package must be pinned, add both the `PackageVersion` and
    the `PackageReference`, with a comment naming the advisory and the parent that drags it in.
    Remove any existing transitive pin whose parent now resolves a fixed version on its own.
-4. Verify: forced restore, build with no warnings, no vulnerable or deprecated package, the five
-   fast suites. The Golden suite is left to CI on the PR.
+4. Verify: forced restore, build with no warnings, no vulnerable or deprecated package left that has
+   a fix within policy and none newly introduced, the five fast suites. The Golden suite is left to
+   CI on the PR.
 5. Check that committed fixtures did not drift (`samples/*.json`); revert a bump that changes one
    and say so.
 6. Add a changelog entry when a shipped package's dependency floor moves.
@@ -213,7 +214,8 @@ outage this design exists to prevent.
   suppressed, so nothing is silenced: the build stops failing, the report does not stop.
 
 Because both arrive as PRs, neither happens without the maintainer's approval. The run opens each
-once and does not act again on the same finding until something about it changes.
+once and does not act again on the same finding until something about it changes (as built, the
+finding's key is only the advisory and the package, so nothing about it changes that).
 
 ### `[post-release-pr]` — the follow-up every release needs
 

@@ -416,7 +416,7 @@ A run, in order:
    `maintenance:audit-stale` exists.
 5. Takes the first mode that is due. With none, it stops without starting an agent.
 6. Creates the branch `maintenance/<mode>-<yyyy-MM-dd>`; for `repair` it works from the pull
-   request's own branch. If that branch already exists, it stops and says so.
+   request's own branch. If the dated branch already exists, it stops and says so.
 7. Launches the saved workflow `intest-maintenance-run`: an implementer agent, then a reviewer agent
    that is not told what the implementer says it did, then at most one repair and a re-review. If
    the workflow cannot be launched, the command runs the same phases itself and says so in the pull
@@ -460,10 +460,11 @@ In a Claude Code session in the repository:
   to GitHub. It still fetches, makes and removes the worktree and restores into a temporary package
   cache, and it still refuses to run as the owner.
 
-To schedule it, create a daily scheduled task on your machine that runs `/intest-maintenance` in the
-repository. It runs only while that machine is on; it decides from the state it finds, so a missed
-day costs a day. To stop it, disable or delete that task. The daily audit runs in GitHub Actions and
-carries on regardless.
+To schedule it, create a daily scheduled task in the Claude desktop app that runs
+`/intest-maintenance` in the repository's folder. That is the intended scheduler; an unattended run
+through it is in the "not yet measured" list below. It runs only while your machine is on; it decides
+from the state it finds, so a missed day costs a day. To stop it, disable or delete that task. The
+daily audit runs in GitHub Actions and carries on regardless.
 
 Keep the checkout it runs in on an up-to-date `main` (see "Known limits"), and after pulling a change
 to the routine, start a new session: an open one may not see new skill or agent files.
@@ -473,10 +474,10 @@ to the routine, start a new session: an open one may not see new skill or agent 
 - **Each week:** review, approve and merge the weekly pull request. Its body lists the majors not
   taken, what is held back, and any Dependabot GitHub Actions pull requests; approve and merge those
   too.
-- **A security or out-of-policy pull request:** merge or close it, then release within the times
-  above.
-- **A release:** cut it as under "Releases" below. Once it is installable, the routine prepares the
-  post-release pull request; review and merge that.
+- **A security or out-of-policy pull request:** merge or close it; if you merge it, release within
+  the times above.
+- **A release:** cut it as under "Branching and how a release is cut" below. Once it is installable,
+  the routine prepares the post-release pull request; review and merge that.
 - **Once, and only the repository owner can:** add yourself as a required reviewer on the
   `nuget-release` environment (repository Settings, Environments), so that a tag push waits for your
   approval before anything is published.
@@ -493,8 +494,9 @@ unattended scheduled run without a permission prompt.
 
 ### When the audit issue opens
 
-The routine takes it from here (a shipped finding under `security`, a fixture one in the weekly PR).
-If it is not running, do it by hand:
+The routine prepares most of the fixes (a shipped finding under `security`, a fixture one in the
+weekly PR), but not a `fixed-on-main-unreleased` row, which needs your release, or a shipped
+deprecation that names no replacement, which is only listed. If it is not running, do it by hand:
 
 1. Read each row's `Class`, `State` and `Release by`.
 2. `fixed-on-main-unreleased` needs no code change, only a release.
@@ -552,15 +554,19 @@ step loudly if they do not. They have been run locally on Pester 5.9.2 and 6.3.0
 - If a release is deleted for good while its findings are listed and no release is left to audit,
   those carried findings keep the issue open until someone closes it by hand. An older release, if
   there is one, becomes "latest" and is audited instead, with nothing carried over.
-- The writing `gh` calls (create, comment, edit, close) are covered by tests against a stub `gh`. As
-  of 2026-12-31 they had not yet run against GitHub, and the workflow itself had not run; their first
-  real run is the first scheduled or manual run on `main`.
+- `audit.yml` was run once by hand on `main` on 2026-12-31 (21:02 UTC): the run succeeded, audited
+  `main` and the `1.0.0` tag, and reported `Action: none`, `Entries: 0`; no `dependency-audit` issue
+  exists. The code that creates, updates, comments on and closes that issue has still only run
+  against a stubbed `gh`, because there was nothing to report.
 - The routine takes its own files (the skill, procedures, agents, workflow and scripts) from the
   checkout the command runs in, not from the worktree. A checkout left on an old branch runs an old
   routine, and an uncommitted local edit to one of those files runs unattended.
 - A declined (closed, unmerged) security pull request is not reopened. That is by design: closing it
   is your answer to that finding. A declined post-release pull request **is** proposed again by a
   later run, because nothing marks it as declined.
+- Any security pull request carrying a finding's marker answers it, a failed-review draft or a merged
+  one included: `security` does not retry a failed draft, and does not raise the same key again after
+  a regression.
 - A weekly or security run whose agents produce no commit opens nothing and is due again the next
   day. For a security finding, which is first in order, the other modes wait behind it.
 - The design says the audit issue keeps listing a suppressed advisory "marked suppressed". The issue

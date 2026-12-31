@@ -23,8 +23,8 @@ body`) give the severity, the projects and the advisory link.
 5. Verify, with `-p:NuGetAudit=false` on restore, build and test (a key you left for a later run
    would otherwise fail them): `dotnet restore InTest.sln --force`; `dotnet build InTest.sln`; the handled findings are
    gone from `dotnet list InTest.sln package --vulnerable --include-transitive --no-restore` (or
-   `--deprecated --no-restore`; a suppressed one is still listed); the five fast suites pass (all
-   but `InTest.Golden.Tests`, per CLAUDE.md's "Commands").
+   `--deprecated --no-restore`; for a suppressed one, report whether it is still listed); the five
+   fast suites pass (all but `InTest.Golden.Tests`, per CLAUDE.md's "Commands").
 6. Commit (`fix(deps): <package and advisory>`; for out of policy, the message says which rule it
    breaks), then report. `Addresses:` lists only the keys handled by this commit; name the keys you
    left and why in the text.
