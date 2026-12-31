@@ -2,8 +2,8 @@
 #
 # Two ecosystems only — the two this repository actually has:
 #   - `nuget`: Directory.Packages.props (central package management, no packages.lock.json).
-#   - `github-actions`: the SHA-pinned actions in .github/workflows/ (build-and-test.yml, pack.yml
-#     and release.yml).
+#   - `github-actions`: the SHA-pinned actions in .github/workflows/ (audit.yml,
+#     build-and-test.yml, pack.yml and release.yml).
 #
 # What this file does NOT cover, on purpose: `global.json` pins the .NET SDK at 10.0.400
 # ([pin-the-sdk], docs/superpowers/plans/2026-08-22-intest-ci.md). Dependabot has no
@@ -267,7 +267,7 @@ updates:
   # GitHub Actions: every action the workflows use is pinned by commit SHA with a trailing
   # `# vX.Y.Z` comment, per [pin-actions-by-sha] (docs/superpowers/plans/2026-08-22-intest-ci.md).
   # `directory: "/"` scans .github/workflows/ for `uses:` lines; all six actions used across
-  # build-and-test.yml, pack.yml and release.yml (actions/checkout, actions/setup-dotnet,
+  # audit.yml, build-and-test.yml, pack.yml and release.yml (actions/checkout, actions/setup-dotnet,
   # actions/cache, actions/upload-artifact, actions/download-artifact, NuGet/login) are already
   # SHA-pinned, so there is nothing here for Dependabot to convert away from a tag — see the file
   # header above for how the SHA-pin/comment-update behaviour was confirmed.

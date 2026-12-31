@@ -119,7 +119,8 @@ fixed on `main` but still present at the latest tag stays listed as "fixed on ma
 released", with the advisory's publication date and the date the response time below runs out, so
 the release clock is tracked by the issue and not by memory. The issue names the package, the
 advisory, its severity, the path that drags it in, and the classification. One issue, not one per
-advisory, so it cannot become a queue.
+advisory, so it cannot become a queue. A fixture finding that is present only at the tag is not
+listed: it needs no release, so there is nothing to do about it (`[tag-only-fixture-is-noise]`).
 
 A **deprecated** package is listed in the same issue. One reaching a shipped artifact is handled
 as a moderate finding when a supported replacement exists, and is listed only when none does.

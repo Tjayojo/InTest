@@ -24,6 +24,10 @@ name: Dependency audit
 # fixed on `main` but still in the release needs a release, not a code change. Both trees are audited
 # with the scripts from `main` ([script-from-main]): an older tag does not contain them.
 #
+# A tag that cannot be checked out or audited does not stop `main` being reported: the issue keeps
+# the last known shipped release findings and the run is failed at the end. A failed audit of `main`
+# stops the job before the issue is touched.
+#
 # The tag is checked out into _tag/, inside `main`'s checkout because actions/checkout cannot write
 # outside the workspace. MSBuild therefore falls back to `main`'s Directory.Build.targets for a tag
 # that has none; that file only demotes audit warnings, and the audit restores with audit off.
@@ -106,8 +110,9 @@ jobs:
       - name: Checkout the release tag
         id: tag
         if: steps.release.outputs.name != ''
-        # Review Focus 4: a tag that cannot be checked out must not stop `main` being audited. The
-        # issue then says no release was audited, and the last step turns the run red.
+        # Review Focus 4: a tag that cannot be checked out, or then audited, must not stop `main`
+        # being audited. The issue then says no release was audited, and the last step turns the run
+        # red.
         continue-on-error: true
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -118,10 +123,12 @@ jobs:
       - name: Audit main
         run: ./scripts/ci/dependency-audit.ps1 -TreeRoot . -Ref main -OutputPath "$env:RUNNER_TEMP/main.json"
 
-      # Only the checkout is tolerated: a tag that checked out but cannot be audited fails the run
-      # here, leaving the issue untouched.
+      # Tolerated like the checkout above, so that an unauditable tag does not stop `main` being
+      # reported. The audit of `main` above is not: its failure stops the job before the issue.
       - name: Audit the release tag
+        id: tagaudit
         if: steps.tag.outcome == 'success'
+        continue-on-error: true
         env:
           TAG_NAME: ${{ steps.release.outputs.name }}
         # -SkipExamples: [tag-without-examples], see the script's header.
@@ -133,6 +140,7 @@ jobs:
           # Through the environment, not interpolated into the script: a tag name is not trusted text.
           TAG_NAME: ${{ steps.release.outputs.name }}
           TAG_OUTCOME: ${{ steps.tag.outcome }}
+          TAG_AUDIT_OUTCOME: ${{ steps.tagaudit.outcome }}
         run: |
           $arguments = @{
             MainFindings    = "$env:RUNNER_TEMP/main.json"
@@ -140,21 +148,25 @@ jobs:
             Repo            = '${{ github.repository }}'
             InitCommandPath = 'src/InTest.Cli/Commands/InitCommand.cs'
           }
-          if ($env:TAG_OUTCOME -eq 'success') {
+          if ($env:TAG_OUTCOME -eq 'success' -and $env:TAG_AUDIT_OUTCOME -eq 'success') {
             $arguments.TagFindings = "$env:RUNNER_TEMP/tag.json"
             $arguments.TagName = $env:TAG_NAME
           }
           ./scripts/ci/dependency-audit-issue.ps1 @arguments
 
-      # Review Focus 4. The checkout above is tolerated so that `main` is still audited and the issue
-      # still maintained; the run fails anyway, at the end, because lost release coverage must never
-      # be silent: with `main` clean and no open issue, a green run would hide it completely.
+      # Review Focus 4. The tag's checkout and audit are tolerated so that `main` is still audited
+      # and the issue still maintained; the run fails anyway, at the end, because lost release
+      # coverage must never be silent: with `main` clean and no open issue, a green run would hide
+      # it completely.
       - name: Fail if the release was not audited
-        if: steps.release.outputs.name != '' && steps.tag.outcome != 'success'
+        if: steps.release.outputs.name != '' && steps.tagaudit.outcome != 'success'
         env:
           TAG_NAME: ${{ steps.release.outputs.name }}
+          TAG_OUTCOME: ${{ steps.tag.outcome }}
         run: |
-          Write-Host "::error::Release $env:TAG_NAME could not be checked out, so only main was audited."
+          $why = $env:TAG_OUTCOME -eq 'success' ? 'was checked out but could not be audited' :
+            'could not be checked out'
+          Write-Host "::error::Release $env:TAG_NAME $why, so only main was audited."
           exit 1
 
   held-back-review:

@@ -344,16 +344,21 @@ It lists vulnerable packages (transitive included) and deprecated packages in tw
   is pending.
 
 The result is **one open issue labelled `dependency-audit`**. It is created at the first finding,
-rewritten daily, given a comment when a finding is new (editing an issue body notifies nobody), and
-closed by the workflow once there are no findings. A finding fixed on `main` but still in the release
-is listed as `fixed-on-main-unreleased`.
+rewritten daily, given a comment when a finding is new or changes from fixture to shipped (editing an
+issue body notifies nobody), and closed by the workflow once there are no findings. Each row gives
+the resolved version and marks a transitive package, with the `dotnet nuget why` command that shows
+what drags it in. A shipped finding fixed on `main` but still in the release is listed as
+`fixed-on-main-unreleased`; a fixture one is not listed at all.
 
 A run that cannot examine a tree never reports it clean:
 
-- A failed restore or `dotnet list` fails the run and leaves the issue untouched.
-- If the release tag cannot be checked out, `main` is still audited, the issue says no release tag
-  was audited and keeps the last known release findings, and the run is then failed on purpose.
+- On `main`, a failed restore or `dotnet list` fails the run and leaves the issue untouched.
+- If the release tag cannot be checked out or audited, `main` is still audited, the issue says no
+  release tag was audited and keeps the last known shipped release findings, and the run is then
+  failed on purpose.
 - If the repository has no release, only `main` is audited, and that is not a failure.
+- While no release tag is audited, an open issue whose hidden marker was edited away is rewritten
+  that run, not closed.
 
 ### Shipped and fixture
 
@@ -387,8 +392,7 @@ the fixes above) does not exist yet; until it does, the maintainer opens that PR
 ### When the audit issue opens
 
 1. Read each row's `Class`, `State` and `Release by`.
-2. `fixed-on-main-unreleased` needs no code change. A shipped row needs a release; a fixture row
-   needs none and simply stays listed until the next one.
+2. `fixed-on-main-unreleased` needs no code change, only a release.
 3. For a shipped finding, open a PR that moves `Directory.Packages.props` and the sites coupled to it
    (see "Automated dependency updates" above). Pinning a transitive package takes both a
    `PackageVersion` and a `PackageReference`, with a `Transitive pin for GHSA-...` comment directly
@@ -436,13 +440,14 @@ step loudly if they do not. They have been run locally on Pester 5.9.2 and 6.3.0
 - A vulnerable package that is only a *transitive* dependency of a scaffold pin, and is seen only
   outside `src/`, is classified fixture although an adopter would receive it.
 - GitHub caps an issue body at 65,536 characters, and the audit fails rather than send a longer one.
-  11 entries rendered to about 16,500 characters, so roughly 40 multi-project entries would hit it.
+  11 entries rendered to about 16,500 characters (measured before the version column), so roughly 40
+  multi-project entries would hit it.
 - If a release is deleted for good while its findings are listed and no release is left to audit,
   those carried findings keep the issue open until someone closes it by hand. An older release, if
   there is one, becomes "latest" and is audited instead, with nothing carried over.
-- As of 2026-12-31 the writing `gh` calls (create, comment, edit, close) and the workflow had been
-  exercised only with `-DryRun` and by reading; their first real run is the first scheduled or
-  manual run on `main`.
+- The writing `gh` calls (create, comment, edit, close) are covered by tests against a stub `gh`. As
+  of 2026-12-31 they had not yet run against GitHub, and the workflow itself had not run; their first
+  real run is the first scheduled or manual run on `main`.
 
 ## Scope requests
 
