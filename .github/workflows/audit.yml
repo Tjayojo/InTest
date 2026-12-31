@@ -1,0 +1,129 @@
+name: Dependency audit
+
+# Restores `main` and the latest release tag, lists vulnerable and deprecated packages, and keeps one
+# rolling issue labelled `dependency-audit` up to date
+# (docs/superpowers/specs/2026-12-31-maintenance-routine-design.md). It detects and reports only: it
+# changes no code, merges nothing and publishes nothing.
+#
+# ---- Why daily ----------------------------------------------------------------------------------
+# An advisory is published whether or not anyone pushes, and a shipped high or critical one owes a
+# ready pull request within 2 days. build-and-test.yml only runs on a push or a pull request.
+#
+# ---- Why two refs -------------------------------------------------------------------------------
+# `main` says what still needs fixing; the latest release says what adopters are running. A finding
+# fixed on `main` but still in the release needs a release, not a code change. Both trees are audited
+# with the scripts from `main` ([script-from-main]): an older tag does not contain them.
+#
+# The tag is checked out into _tag/, inside `main`'s checkout because actions/checkout cannot write
+# outside the workspace. MSBuild therefore falls back to `main`'s Directory.Build.targets for a tag
+# that has none; that file only demotes audit warnings, and the audit restores with audit off.
+#
+# ---- Why `issues: write` and nothing more -------------------------------------------------------
+# The one thing this writes is the issue (and its label). `contents: read` is enough for the
+# checkouts and for reading releases, and the advisories API is public. No personal token.
+#
+# ---- A schedule can stop silently ---------------------------------------------------------------
+# GitHub disables a scheduled workflow after 60 days without repository activity (from GitHub's
+# documentation, not measured here), and nothing turns red. The maintenance routine's stale check
+# (scripts/maintenance/what-is-due.ps1, Task 7 of the plan) is what notices that the issue has
+# stopped being updated.
+
+on:
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: pwsh
+
+# Two runs at once could each find no issue and create one.
+concurrency:
+  group: dependency-audit
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    name: Audit main and the latest release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Checkout main
+        # `ref: main` so that a manual dispatch from another branch still reports on `main`.
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Setup .NET SDK
+        # No dotnet-version: global.json decides, as in build-and-test.yml.
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+
+      - name: Resolve the latest release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # Only a 404 means "there is no release". Any other failure fails the run, so that an API
+        # outage is not read as a repository with nothing released. The 404 message form is gh's
+        # documented "(HTTP 404)", not measured here.
+        run: |
+          $out = gh api 'repos/${{ github.repository }}/releases/latest' --jq .tag_name 2>&1
+          if ($LASTEXITCODE -eq 0) {
+            "name=$out" >> $env:GITHUB_OUTPUT
+          }
+          elseif ("$out" -match 'HTTP 404') {
+            Write-Host 'No release yet: auditing main only.'
+            $global:LASTEXITCODE = 0
+          }
+          else {
+            throw "Could not read the latest release: $out"
+          }
+
+      - name: Checkout the release tag
+        id: tag
+        if: steps.release.outputs.name != ''
+        # A tag that cannot be checked out must not stop `main` being audited; the issue then says no
+        # release was audited, and is not closed over a release finding it could not re-check.
+        continue-on-error: true
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ steps.release.outputs.name }}
+          path: _tag
+          fetch-depth: 0
+
+      - name: Audit main
+        run: ./scripts/ci/dependency-audit.ps1 -TreeRoot . -Ref main -OutputPath "$env:RUNNER_TEMP/main.json"
+
+      # A tag that checked out but cannot be audited fails the run, leaving the issue untouched.
+      - name: Audit the release tag
+        if: steps.tag.outcome == 'success'
+        env:
+          TAG_NAME: ${{ steps.release.outputs.name }}
+        run: ./scripts/ci/dependency-audit.ps1 -TreeRoot _tag -Ref $env:TAG_NAME -OutputPath "$env:RUNNER_TEMP/tag.json"
+
+      - name: Update the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # Through the environment, not interpolated into the script: a tag name is not trusted text.
+          TAG_NAME: ${{ steps.release.outputs.name }}
+          TAG_OUTCOME: ${{ steps.tag.outcome }}
+        run: |
+          $arguments = @{
+            MainFindings    = "$env:RUNNER_TEMP/main.json"
+            MainSha         = git rev-parse HEAD
+            Repo            = '${{ github.repository }}'
+            InitCommandPath = 'src/InTest.Cli/Commands/InitCommand.cs'
+          }
+          if ($env:TAG_OUTCOME -eq 'success') {
+            $arguments.TagFindings = "$env:RUNNER_TEMP/tag.json"
+            $arguments.TagName = $env:TAG_NAME
+          }
+          elseif ($env:TAG_NAME) {
+            Write-Host "::warning::Release $env:TAG_NAME could not be checked out; auditing main only."
+          }
+          ./scripts/ci/dependency-audit-issue.ps1 @arguments
