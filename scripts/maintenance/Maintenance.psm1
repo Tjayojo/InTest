@@ -233,6 +233,45 @@ function Read-AuditIssueMarker {
     , @($json | ConvertFrom-Json)
 }
 
+# The quarterly issue (scripts/ci/held-back-review.ps1): everything this repository holds still on
+# purpose, as boxes for a person to tick. Nothing here is detected as wrong; the review is the check.
+function Format-HeldBackChecklist {
+    [CmdletBinding()]
+    param(
+        [AllowEmptyCollection()][object[]]$Holds = @(),
+        [AllowEmptyCollection()][object[]]$MajorsAvailable = @(),
+        [Parameter(Mandatory)][string]$SdkPin,
+        [AllowEmptyCollection()][string[]]$TransitivePins = @(),
+        [Parameter(Mandatory)][string]$Quarter
+    )
+
+    $lines = @(
+        "What is deliberately held back, for $Quarter. Tick each box once it has been checked."
+        ''
+        '## Holds'
+        ''
+        $Holds | ForEach-Object { "- [ ] ``$($_.id)`` ($($_.kind)). Lift when: $($_.liftWhen)" }
+        ''
+        '## Newer major versions'
+        ''
+        if ($MajorsAvailable.Count -eq 0) { 'None.' }
+        $MajorsAvailable | ForEach-Object { "- [ ] ``$($_.Id)`` $($_.Current) -> $($_.Latest)" }
+        ''
+        '## Pins'
+        ''
+        "- [ ] The .NET SDK pin in ``global.json``, $SdkPin"
+        $TransitivePins | ForEach-Object { "- [ ] Transitive pin $_ is still needed" }
+        ''
+        '## Checks'
+        ''
+        '- [ ] `nuget-release` still has a required reviewer'
+        '- [ ] the `InTest` ID-prefix reservation'
+        '- [ ] the audit workflow is enabled and ran this week'
+        '- [ ] the scheduled routine ran this week'
+    )
+    $lines -join "`n"
+}
+
 Export-ModuleMember -Function Get-ScaffoldPinIds, ConvertFrom-PackageListJson,
     Get-FindingClassification, Merge-AuditFindings, Get-ResponseDue, Format-AuditIssueBody,
-    Read-AuditIssueMarker
+    Read-AuditIssueMarker, Format-HeldBackChecklist

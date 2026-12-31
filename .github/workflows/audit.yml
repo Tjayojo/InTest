@@ -5,6 +5,16 @@ name: Dependency audit
 # (docs/superpowers/specs/2026-12-31-maintenance-routine-design.md). It detects and reports only: it
 # changes no code, merges nothing and publishes nothing.
 #
+# A second job, `held-back-review`, opens a checklist issue once a quarter of everything deliberately
+# held back (scripts/ci/held-back-review.ps1). It too only reports.
+#
+# ---- Two schedules, two jobs ---------------------------------------------------------------------
+# Each job's `if:` names its own cron string, which must match `on.schedule` exactly, or the job is
+# silently skipped. A manual dispatch picks the job with the `job` input; the default is `audit`, so
+# that `gh workflow run audit.yml` with no input runs the daily audit. Concurrency is per job, not
+# per workflow: GitHub keeps one pending run per group (its documentation, not measured here), so a
+# shared group would let one job's run queue behind, or displace, the other's.
+#
 # ---- Why daily ----------------------------------------------------------------------------------
 # An advisory is published whether or not anyone pushes, and a shipped high or critical one owes a
 # ready pull request within 2 days. build-and-test.yml only runs on a push or a pull request.
@@ -19,7 +29,7 @@ name: Dependency audit
 # that has none; that file only demotes audit warnings, and the audit restores with audit off.
 #
 # ---- Why `issues: write` and nothing more -------------------------------------------------------
-# The one thing this writes is the issue (and its label). `contents: read` is enough for the
+# The only things these jobs write are their issues (and labels). `contents: read` is enough for the
 # checkouts and for reading releases, and the advisories API is public. No personal token.
 #
 # ---- A schedule can stop silently ---------------------------------------------------------------
@@ -31,7 +41,16 @@ name: Dependency audit
 on:
   schedule:
     - cron: '17 5 * * *'
+    - cron: '23 6 1 1,4,7,10 *'
   workflow_dispatch:
+    inputs:
+      job:
+        description: Which job to run
+        type: choice
+        options:
+          - audit
+          - held-back-review
+        default: audit
 
 permissions:
   contents: read
@@ -40,15 +59,15 @@ defaults:
   run:
     shell: pwsh
 
-# Two runs at once could each find no issue and create one.
-concurrency:
-  group: dependency-audit
-  cancel-in-progress: false
-
 jobs:
   audit:
     name: Audit main and the latest release
+    if: github.event.schedule == '17 5 * * *' || (github.event_name == 'workflow_dispatch' && inputs.job == 'audit')
     runs-on: ubuntu-latest
+    # Two runs at once could each find no issue and create one.
+    concurrency:
+      group: dependency-audit
+      cancel-in-progress: false
     permissions:
       contents: read
       issues: write
@@ -137,3 +156,30 @@ jobs:
         run: |
           Write-Host "::error::Release $env:TAG_NAME could not be checked out, so only main was audited."
           exit 1
+
+  held-back-review:
+    name: Quarterly held-back review
+    if: github.event.schedule == '23 6 1 1,4,7,10 *' || (github.event_name == 'workflow_dispatch' && inputs.job == 'held-back-review')
+    runs-on: ubuntu-latest
+    # Two runs at once could each find no open issue for the quarter and create one.
+    concurrency:
+      group: held-back-review
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          # A shallow clone fails the build targets (Directory.Build.props).
+          fetch-depth: 0
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+
+      - name: Open the checklist issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./scripts/ci/held-back-review.ps1 -Repo '${{ github.repository }}'
