@@ -4,9 +4,9 @@
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>intest</ToolCommandName>
     <PackageId>InTest.Cli</PackageId>
-    <Description>Generates a committed, owned MSTest project that exercises a deployed API over real HTTP, from its OpenAPI document.</Description>
+    <Description>Generates a committed, owned MSTest, xUnit or NUnit project that exercises a deployed API over real HTTP, from its OpenAPI document.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <PackageTags>testing;mstest;openapi;api-testing;dotnet-tool;test-generation</PackageTags>
+    <PackageTags>testing;mstest;xunit;nunit;openapi;api-testing;dotnet-tool;test-generation</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <RootNamespace>InTest.Cli</RootNamespace>
   </PropertyGroup>

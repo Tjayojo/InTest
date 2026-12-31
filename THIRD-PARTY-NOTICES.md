@@ -1,6 +1,6 @@
 # Third-Party Notices
 
-InTest ships three NuGet packages with two packaging models between them, and this file's
+InTest ships five NuGet packages with two packaging models between them, and this file's
 contents follow directly from that split:
 
 - **`InTest.Cli`** sets `PackAsTool: true`. A dotnet tool package bundles its dependencies'
@@ -8,22 +8,22 @@ contents follow directly from that split:
   against the shared framework — it does not declare them as ordinary NuGet dependencies for the
   installer to resolve. Redistributing those assemblies in binary form is what triggers the
   notice obligation MIT and BSD-2-Clause both carry.
-- **`InTest.Runtime`** and **`InTest.Runtime.MSTest`** are both ordinary library packages. Each
-  `.nupkg` contains only its own assembly (`InTest.Runtime.dll`, `InTest.Runtime.MSTest.dll`);
-  each package's dependencies are declared in its own `.nuspec` and resolved separately by NuGet
-  when a consumer restores it. Nothing of theirs is embedded in either package's own binary — and
-  that now includes `InTest.Runtime.MSTest`'s dependency on `InTest.Runtime` itself, which the
+- **`InTest.Runtime`**, **`InTest.Runtime.MSTest`**, **`InTest.Runtime.xUnit`** and
+  **`InTest.Runtime.NUnit`** are all ordinary library packages. Each `.nupkg` contains only its own
+  assembly; each package's dependencies are declared in its own `.nuspec` and resolved separately by
+  NuGet when a consumer restores it. Nothing of theirs is embedded in any of these packages' own
+  binaries — and that includes each adapter's dependency on `InTest.Runtime` itself, which the
   split (`docs/superpowers/plans/2026-08-25-runtime-framework-split.md`) turned from "part of the
   same assembly" into "one more ordinary NuGet dependency," with the practical effect that
   `MSTest.TestFramework` moved out of `InTest.Runtime`'s dependency list below and into
   `InTest.Runtime.MSTest`'s — the neutral package no longer pulls a test framework at all.
 
-**How this list was derived:** `dotnet pack -c Release` was run for all three projects into a
-scratch output directory, each resulting `.nupkg` was unzipped, and the actual file list was
-inspected — not the `PackageReference` list in the `.csproj`, which would have missed transitive
-dependencies (`NJsonSchema.Annotations`, `Namotion.Reflection`, `Newtonsoft.Json`) and wrongly
-included `System.Text.Json`, which `NJsonSchema` also depends on but which never appears in the
-bundled tool output because it ships as part of the `net10.0` shared framework instead. Each
+**How this list was derived:** the bundled list is the set of package assemblies the tool's build
+output resolves (`InTest.Cli.deps.json`) — not the `PackageReference` list in the `.csproj`, which
+would miss transitive dependencies (`NJsonSchema.Annotations`, `Namotion.Reflection`,
+`Newtonsoft.Json`) and wrongly include `System.Text.Json`, which `NJsonSchema` also depends on but
+which never appears in the tool output because it ships as part of the `net10.0` shared framework
+instead. The library packages' lists are the direct `PackageReference`s in each project file. Each
 package's declared licence and copyright were read from its own `.nuspec` in the local NuGet cache
 (`~/.nuget/packages/<id>/<version>/<id>.nuspec`), not assumed from memory. `Shouldly` and
 `Microsoft.NET.Test.Sdk` are referenced only by the `tests/` projects — confirmed by `git grep` —
@@ -40,7 +40,7 @@ every install of the tool.
 
 > © Microsoft Corporation. All rights reserved.
 
-### System.CommandLine 2.0.11 (MIT)
+### System.CommandLine 2.0.14 (MIT)
 
 > © Microsoft Corporation. All rights reserved.
 
@@ -93,12 +93,42 @@ All five are MIT — see the licence text below.
 declares two dependencies: `InTest.Runtime` at the exact same version — InTest's own package, not
 third-party, and not itself a notice obligation — and the one third-party package below, which is
 what actually moved here from `InTest.Runtime`'s list when the split landed
-(`docs/superpowers/plans/2026-08-25-runtime-framework-split.md`). A team building an xUnit or
-NUnit adapter of their own against `InTest.Runtime` directly never receives this dependency.
+(`docs/superpowers/plans/2026-08-25-runtime-framework-split.md`). A project using the xUnit or
+NUnit adapter, or `InTest.Runtime` directly, never receives this dependency.
 
 | Package | Version | Licence | Copyright |
 |---|---|---|---|
 | MSTest.TestFramework | 4.5.3 | MIT | © Microsoft Corporation. All rights reserved. |
+
+MIT — see the licence text below.
+
+---
+
+## `InTest.Runtime.xUnit` — declared NuGet dependencies, not bundled
+
+`InTest.Runtime.xUnit`'s own `.nupkg` contains only `InTest.Runtime.xUnit.dll`. Its `.nuspec`
+declares `InTest.Runtime` at the exact same version — InTest's own package — and the two third-party
+packages below.
+
+| Package | Version | Licence | Copyright |
+|---|---|---|---|
+| xunit.v3.extensibility.core | 4.0.4 | Apache-2.0 | Copyright (C) .NET Foundation |
+| xunit.v3.assert | 4.0.4 | Apache-2.0 | Copyright (C) .NET Foundation |
+
+Both are Apache-2.0. This project does not redistribute them, so the licence text is not copied
+here; it is at <https://licenses.nuget.org/Apache-2.0>.
+
+---
+
+## `InTest.Runtime.NUnit` — declared NuGet dependencies, not bundled
+
+`InTest.Runtime.NUnit`'s own `.nupkg` contains only `InTest.Runtime.NUnit.dll`. Its `.nuspec`
+declares `InTest.Runtime` at the exact same version — InTest's own package — and the one third-party
+package below.
+
+| Package | Version | Licence | Copyright |
+|---|---|---|---|
+| NUnit | 5.1.0 | MIT | Copyright (c) 2009-2019 Charlie Poole, 2014-2025 Rob Prouse, 2026 Terje Sandstrom and Contributors. MIT License. |
 
 MIT — see the licence text below.
 
@@ -109,7 +139,7 @@ MIT — see the licence text below.
 ### MIT License
 
 Applies to: Microsoft.OpenApi, System.CommandLine, NJsonSchema, NJsonSchema.Annotations,
-Namotion.Reflection, Newtonsoft.Json, MSTest.TestFramework, Microsoft.Extensions.Http,
+Namotion.Reflection, Newtonsoft.Json, MSTest.TestFramework, NUnit, Microsoft.Extensions.Http,
 Microsoft.Extensions.Configuration, Microsoft.Extensions.Configuration.Json,
 Microsoft.Extensions.Configuration.EnvironmentVariables — with the copyright line for each taken
 from its own package above.
@@ -166,7 +196,6 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ## Excluded — test-only, never shipped
 
 `Shouldly` (BSD-3-Clause) and `Microsoft.NET.Test.Sdk`, `MSTest.TestAdapter`, `MSTest.Analyzers`
-(all MIT) are referenced only by projects under `tests/`. None is a dependency of `InTest.Cli`,
-`InTest.Runtime` or `InTest.Runtime.MSTest`, bundled or declared, and none appears in any published
-`.nupkg`. Listed here explicitly so their absence above reads as verified rather than as an
-oversight.
+(all MIT) are referenced only by projects under `tests/`. None is a dependency of any of the five
+published packages, bundled or declared, and none appears in any published `.nupkg`. Listed here
+explicitly so their absence above reads as verified rather than as an oversight.

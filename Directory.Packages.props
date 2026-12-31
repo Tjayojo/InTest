@@ -24,7 +24,9 @@
          reconcile. Measured 2026-11-06: NUnit3TestAdapter 6.3.1 discovers and runs NUnit 5 tests,
          and the generated nunit-class.scriban output still compiles and passes under it (the full
          Golden suite, 72 cases). Worth re-measuring on the next NUnit major rather than assuming,
-         because the adapter's name pins it to a generation it has already outlived twice. -->
+         because the adapter's name pins it to a generation it has already outlived twice.
+         Re-measured 2026-12-31 at NUnit 5.1.0 / NUnit3TestAdapter 6.4.0, a minor bump of each:
+         the same 72 Golden cases pass. -->
     <PackageVersion Include="NUnit" Version="5.1.0" />
     <PackageVersion Include="NUnit3TestAdapter" Version="6.4.0" />
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
