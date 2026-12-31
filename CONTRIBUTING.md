@@ -357,13 +357,17 @@ A run that cannot examine a tree never reports it clean:
 
 ### Shipped and fixture
 
-A finding is **shipped** if it reaches one of the five packed projects under `src/`, or is in a
-package that `intest init` scaffolds into an adopter's project. Everything else is **fixture**:
-`samples/`, `tests/` and `examples/`.
+A finding is **shipped** if it reaches one of the five packed projects under `src/`, or is against
+a **scaffold pin**: a third-party package that `intest init` writes, with a version, into an
+adopter's project (`InitCommand.cs`; the audit matches the package, at any version). Everything else
+is **fixture**: `samples/`, `tests/` and `examples/`.
 
-The build follows the same line (`[packable-means-shipped]`, `Directory.Build.targets`). A NuGet
-audit finding fails the build in a project that can be packed and is only a warning in one that
-cannot. The warning silences nothing: the audit issue is what reports it.
+The build draws a narrower line (`[packable-means-shipped]`, `Directory.Build.targets`): it looks
+only at the project. A NuGet audit finding fails the build in a project that can be packed and is
+only a warning in one that cannot. A scaffold pin that no project under `src/` references
+(`Shouldly` and `Microsoft.NET.Test.Sdk`, for two) is shipped to the audit but only a warning to
+the build, so **a green build does not mean nothing shipped is affected**. The audit issue is the
+authority for scaffold pins, and it also reports everything the build only warns about.
 
 ### Response times
 
@@ -383,7 +387,8 @@ the fixes above) does not exist yet; until it does, the maintainer opens that PR
 ### When the audit issue opens
 
 1. Read each row's `Class`, `State` and `Release by`.
-2. `fixed-on-main-unreleased` needs no code change, only a release.
+2. `fixed-on-main-unreleased` needs no code change. A shipped row needs a release; a fixture row
+   needs none and simply stays listed until the next one.
 3. For a shipped finding, open a PR that moves `Directory.Packages.props` and the sites coupled to it
    (see "Automated dependency updates" above). Pinning a transitive package takes both a
    `PackageVersion` and a `PackageReference`, with a `Transitive pin for GHSA-...` comment directly
@@ -421,8 +426,10 @@ pwsh -NoProfile -Command "Invoke-Pester -Path scripts/maintenance/tests -CI"
 
 This needs Pester 5 or later; Windows ships only 3.4, so install it with
 `Install-Module Pester -MinimumVersion 5.0.0 -Scope CurrentUser -Force -SkipPublisherCheck`. CI runs
-the tests in the `fast` job on Pester 5, and they have also been run locally on Pester 6.3.0. `-CI`
-writes `testResults.xml`, which git ignores.
+the tests in the `fast` job with no install step: the runner images are expected to carry Pester 5
+(not measured before this change's first CI run), and the test files' `#Requires` line fails the
+step loudly if they do not. They have been run locally on Pester 5.9.2 and 6.3.0. `-CI` writes
+`testResults.xml`, which git ignores.
 
 ### Known limits
 
@@ -430,10 +437,12 @@ writes `testResults.xml`, which git ignores.
   outside `src/`, is classified fixture although an adopter would receive it.
 - GitHub caps an issue body at 65,536 characters, and the audit fails rather than send a longer one.
   11 entries rendered to about 16,500 characters, so roughly 40 multi-project entries would hit it.
-- If a release is deleted for good while its findings are listed, those carried findings keep the
-  issue open until someone closes it by hand.
-- The `gh` calls that write (create, comment, edit, close) and the workflow itself have not run
-  before the first scheduled or manual run on `main`.
+- If a release is deleted for good while its findings are listed and no release is left to audit,
+  those carried findings keep the issue open until someone closes it by hand. An older release, if
+  there is one, becomes "latest" and is audited instead, with nothing carried over.
+- As of 2026-12-31 the writing `gh` calls (create, comment, edit, close) and the workflow had been
+  exercised only with `-DryRun` and by reading; their first real run is the first scheduled or
+  manual run on `main`.
 
 ## Scope requests
 

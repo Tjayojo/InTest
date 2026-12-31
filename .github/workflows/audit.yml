@@ -34,9 +34,9 @@ name: Dependency audit
 #
 # ---- A schedule can stop silently ---------------------------------------------------------------
 # GitHub disables a scheduled workflow after 60 days without repository activity (from GitHub's
-# documentation, not measured here), and nothing turns red. The maintenance routine's stale check
-# (scripts/maintenance/what-is-due.ps1, Task 7 of the plan) is what notices that the issue has
-# stopped being updated.
+# documentation, not measured here), and nothing turns red. Nothing watches for that yet: the stale
+# check of the Phase 2 maintenance routine will, by noticing that the issue has stopped being
+# updated (Task 7 of docs/superpowers/plans/2026-12-31-maintenance-routine.md).
 
 on:
   schedule:
