@@ -45,7 +45,8 @@ Failure modes the spec implies that are most likely to bite, each pinned by a te
 - **`[holds-file]`** — `scripts/maintenance/holds.json` is the one machine-readable list of what is deliberately held back. The explanations stay where they are (comments in `Directory.Packages.props` and `.github/dependabot.yml`); each entry points at its explanation.
 - **`[one-mode-per-run]`** — a scheduled run does at most one thing, chosen in the order `security`, `repair`, `post-release`, `weekly`. One writer, one PR.
 - **`[own-worktree]`** — the routine never works in the maintainer's checkout. Each run creates a fresh worktree from `origin/main` under `.claude/worktrees/` and removes it afterwards. Fresh each time, because a long-lived worktree here keeps stale line endings.
-- **`[labels-are-state]`** — the routine remembers what it has done through PR labels and a marker in the PR body, never through a local file: `maintenance:weekly`, `maintenance:security`, `maintenance:post-release`, `maintenance:out-of-policy`, `maintenance:repair-attempted`. A finding's marker is `<!-- finding:<Key> -->`.
+- **`[labels-are-state]`** — the routine remembers what it has done through PR labels and a marker in the PR body, never through a local file: `maintenance:weekly`, `maintenance:security`, `maintenance:post-release`, `maintenance:out-of-policy`, `maintenance:repair-attempted`, and, on an issue, `maintenance:needs-you`. A finding's marker is `<!-- finding:<Key> -->`; a mode's, on a needs-you issue, is `<!-- mode:<mode> -->`.
+- **`[needs-you]`** — a run that has nothing to open (a security run with no commit or no key its reviewer verified as resolved; a weekly or post-release run with no commit) opens a `maintenance:needs-you` issue carrying those markers, so the maintainer hears of it and the mode is not due again every day. An open one answers its findings or the post-release follow-up; a weekly one counts as that week's attempt. The markers on a security PR or issue never come from the implementer: a PR's are the reviewer's `resolvedKeys` among the keys given.
 - **`[reviewer-on-sonnet]`** — both agents are pinned to Sonnet. The reviewer's independence comes from what it is given (the diff, not the summary), not from a larger model. This is the planner's call and is cheap to change.
 - **`[workflow-name]`** — the saved workflow is `intest-maintenance-run`, because a saved workflow is also run as `/<name>` and the command already owns `/intest-maintenance`.
 - **`[judge-the-worktree]`** — the routine's own files (skill, procedures, agents, workflow, scripts) come from the checkout the command runs in, so that the skill and its procedure are never two versions; everything it judges or edits comes from a fresh worktree of `origin/main`, because that checkout may be behind or on another branch.
@@ -397,7 +398,7 @@ It 'reports a stale audit when it has never run'                  { $null → $t
 
 ```csharp
 [TestMethod] public void BothAgentsArePinnedToSonnet()          // frontmatter has "model: sonnet"
-[TestMethod] public void TheReviewerCannotWrite()               // its "tools:" line names neither Edit nor Write
+[TestMethod] public void TheReviewerHasNoEditOrWriteTool()      // its "tools:" line names neither Edit nor Write
 [TestMethod] public void EveryModeTheCommandAcceptsHasAProcedure() // the four procedure files exist
 [TestMethod] public void WorktreesAndLocalSettingsStayUntracked()  // .gitignore lists .claude/worktrees/ and .claude/settings.local.json
 ```

@@ -223,6 +223,22 @@ Describe 'Merge-AuditFindings' {
         (Merge-AuditFindings -Main $main -ScaffoldPinIds @()).IsTransitive | Should -BeFalse
     }
 
+    It 'sets OnMainOutsideExamples <expected> for main in <main> and the tag in <tag>' -ForEach @(
+        @{ main = @('src/A/A.csproj'); tag = @(); expected = $true }
+        @{ main = @('examples/E/E.csproj'); tag = @(); expected = $false }
+        @{ main = @('examples/E/E.csproj', 'samples/S/S.csproj'); tag = @(); expected = $true }
+        # The tag's copy is not on main.
+        @{ main = @('examples/E/E.csproj'); tag = @('src/A/A.csproj'); expected = $false }
+    ) {
+        $onMain = @($main | ForEach-Object { New-Finding $_ 'P' })
+        $onTag = @($tag | ForEach-Object { New-Finding $_ 'P' -Ref 'v1.0.0' })
+        $e = Merge-AuditFindings -Main $onMain -Tag $onTag -ScaffoldPinIds @('P')
+        $e.OnMainOutsideExamples | Should -Be $expected
+        $body = Format-AuditIssueBody -Entries $e -MainSha a -GeneratedAt ([datetime]'2026-12-05')
+        $read = Read-AuditIssueMarker -Body $body
+        $read[0].OnMainOutsideExamples | Should -Be $expected
+    }
+
     It 'returns nothing when both refs are clean, including when passed $null' {
         @(Merge-AuditFindings -Main $null -Tag @() -ScaffoldPinIds @()).Count | Should -Be 0
     }

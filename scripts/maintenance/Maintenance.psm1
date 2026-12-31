@@ -137,6 +137,11 @@ function Merge-AuditFindings {
             State          = $onMain ? 'open' : 'fixed-on-main-unreleased'
             Versions       = [string[]]@($findings.ResolvedVersion | Sort-Object -Unique)
             IsTransitive   = @($findings | Where-Object { -not $_.IsTransitive }).Count -eq 0
+            # examples/ pins the published release, so a finding that is on `main` only there is
+            # fixed by a release and the post-release PR, never by a weekly or security run.
+            OnMainOutsideExamples = @($group.Group | Where-Object {
+                    $_.OnMain -and $_.Finding.Project -notlike 'examples/*'
+                }).Count -gt 0
         }
     }
 }
@@ -328,6 +333,8 @@ function Get-OutdatedInPolicyCount {
 # forgets one fails instead of reading it as "nothing".
 function Get-MaintenanceDue {
     [CmdletBinding()]
+    # The *Pr* names are from when only pull requests answered; what-is-due.ps1 now folds the
+    # `maintenance:needs-you` issues into them too.
     param(
         [Parameter(Mandatory)][datetime]$Now,
         [Parameter(Mandatory)][AllowEmptyCollection()][datetime[]]$WeeklyPrCreatedAt,
@@ -351,19 +358,27 @@ function Get-MaintenanceDue {
     $modes = @()
     $reasons = @()
 
+    # What a run could act on. A mode made due by anything else would stay due for ever, and
+    # `security`, being first, would starve every mode after it.
+    $fixable = @($AuditEntries | Where-Object {
+            $_.OnMain -and
+            # -ne $false: an entry read from an older marker has no such property, and a missing one
+            # is read as $true, the conservative answer.
+            $_.OnMainOutsideExamples -ne $false -and
+            # A deprecation with no replacement is listed only: no run could open a PR for it.
+            -not ($_.Kind -eq 'deprecated' -and -not $_.Alternative)
+        })
+
     # A closed, unmerged PR still carries the marker: the maintainer declined it, and
     # [no-fix-in-policy] says the run does not ask twice.
-    $unanswered = @($AuditEntries | Where-Object {
+    $unanswered = @($fixable | Where-Object {
             $marker = "<!-- finding:$($_.Key) -->"
-            $_.Classification -eq 'shipped' -and $_.OnMain -and
-            # A deprecation with no replacement is listed only: no run could open a PR for it, so it
-            # would stay due for ever and starve every mode after `security`.
-            -not ($_.Kind -eq 'deprecated' -and -not $_.Alternative) -and
+            $_.Classification -eq 'shipped' -and
             -not ($SecurityPrBodies | Where-Object { $_.Contains($marker) })
         })
     if ($unanswered.Count -gt 0) {
         $modes += 'security'
-        $reasons += "Shipped findings on main with no security PR: $($unanswered.Key -join ', ')."
+        $reasons += "Shipped findings on main that nothing has answered: $($unanswered.Key -join ', ')."
     }
 
     if ($FailingMaintenancePrs.Count -gt 0) {
@@ -371,17 +386,21 @@ function Get-MaintenanceDue {
         $reasons += "Maintenance PRs with a failing check: #$($FailingMaintenancePrs -join ', #')."
     }
 
-    if ($LatestReleaseTag -and $LatestReleaseTag -ne $ExamplesVersion -and $ReleaseInstallable -and
-        -not $PostReleasePrOpen) {
+    # Only a NEWER release. A side that is not a version (a prerelease suffix) cannot be ordered, so
+    # any difference counts then.
+    $latest = $LatestReleaseTag -as [version]
+    $examples = $ExamplesVersion -as [version]
+    $newer = ($latest -and $examples) ? ($latest -gt $examples) : ($LatestReleaseTag -ne $ExamplesVersion)
+    if ($LatestReleaseTag -and $newer -and $ReleaseInstallable -and -not $PostReleasePrOpen) {
         $modes += 'post-release'
         $reasons += "Release $LatestReleaseTag is installable and the examples use $ExamplesVersion."
     }
 
     $thisWeek = @($WeeklyPrCreatedAt | Where-Object { $_.ToUniversalTime() -ge $weekStart })
-    $fixture = @($AuditEntries | Where-Object { $_.Classification -eq 'fixture' -and $_.OnMain })
+    $fixture = @($fixable | Where-Object { $_.Classification -eq 'fixture' })
     if ($thisWeek.Count -eq 0 -and ($OutdatedInPolicy -gt 0 -or $fixture.Count -gt 0)) {
         $modes += 'weekly'
-        $reasons += "No weekly PR since Monday: $OutdatedInPolicy package(s) outdated in policy, " +
+        $reasons += "No weekly attempt since Monday: $OutdatedInPolicy package(s) outdated in policy, " +
         "$($fixture.Count) fixture finding(s) on main."
     }
 

@@ -166,8 +166,9 @@ It runs daily and does nothing unless one of these is true:
 
 - a week's updates are due: Dependabot's Monday run has happened and no update PR from this
   routine has been opened since;
-- the `[daily-audit]` issue is open with a **shipped** finding that no security PR, open or closed,
-  addresses (a deprecation with no supported replacement is only listed and does not count);
+- the `[daily-audit]` issue is open with a **shipped** finding, on `main` outside `examples/`, that
+  no security PR, open or closed, and no open needs-you issue addresses (a deprecation with no
+  supported replacement is only listed and does not count);
 - a release needs its follow-up (`[post-release-pr]`).
 
 When it acts, it produces **one consolidated PR**, never several:
@@ -215,7 +216,9 @@ outage this design exists to prevent.
 
 Because both arrive as PRs, neither happens without the maintainer's approval. The run opens each
 once and does not act again on the same finding until something about it changes (as built, the
-finding's key is only the advisory and the package, so nothing about it changes that).
+finding's key is only the advisory and the package, so nothing about it changes that). A run with
+nothing to open leaves a `maintenance:needs-you` issue instead, and does not act on that finding
+again while the issue is open.
 
 ### `[post-release-pr]` — the follow-up every release needs
 
@@ -240,7 +243,8 @@ prompt. (`skills/` at the repository root is for adopters and is not where these
   the implementer's account of what it did, and reports whether the change does what the routine
   requires. A reviewer handed a summary checks whether the summary's edits landed; one handed the
   artifact checks whether the change works. Dependabot's malformed #59 is the kind of fix this
-  exists to stop before a PR is opened.
+  exists to stop before a PR is opened. It also says which findings the change resolved; only those
+  are marked as answered.
 - **A saved Claude workflow**, `intest-maintenance-run`, that fixes the order: implement, review,
   allow the implementer one repair if the review finds something, review again. The command decides
   what is due before it and opens the PR after it. It is not named after the command because a saved

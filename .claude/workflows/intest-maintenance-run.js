@@ -43,15 +43,17 @@ const VERDICT = {
         required: ['file', 'problem', 'evidence'],
       },
     },
+    resolvedKeys: { type: 'array', items: { type: 'string' } },
   },
-  required: ['verdict', 'findings'],
+  required: ['verdict', 'findings', 'resolvedKeys'],
 }
 
 const implement = (phase, task) =>
   agent(`${inputs}\n\n${task}`, { agentType: 'intest-maintainer', label: phase, phase })
 
 const review = (phase) =>
-  agent(`${inputs}\n\nReview the change in this worktree against your checklist for the mode.`,
+  agent(`${inputs}\n\nReview the change in this worktree against your checklist for the mode. ` +
+    'Return `resolvedKeys` as your instructions define it.',
     { agentType: 'intest-maintenance-reviewer', label: phase, phase, schema: VERDICT })
 
 // agent() returns null when an agent is skipped or dies; that is never a pass.
@@ -61,6 +63,8 @@ const result = (verdictOf, summary) => ({
   verdict: verdictOf ? verdictOf.verdict : 'fail',
   findings: verdictOf ? verdictOf.findings
     : [{ file: '', problem: 'The review did not complete.', evidence: 'No verdict returned.' }],
+  // From the reviewer, never from the implementer's report: these mark findings as answered.
+  resolvedKeys: verdictOf ? verdictOf.resolvedKeys : [],
   summary,
 })
 

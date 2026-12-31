@@ -88,6 +88,48 @@ Describe 'Get-MaintenanceDue' {
         (Get-Due @{ AuditEntries = @(New-Entry 'shipped' $false) }).Modes | Should -BeNullOrEmpty
     }
 
+    # examples/ pins the published release, so only a release and the post-release PR move it.
+    It 'is not due <mode> for a <class> finding that is on main only under examples/' -ForEach @(
+        @{ class = 'shipped'; mode = 'security' }, @{ class = 'fixture'; mode = 'weekly' }
+    ) {
+        $entry = New-Entry $class
+        $entry | Add-Member OnMainOutsideExamples $false
+        $due = Get-Due @{ AuditEntries = @($entry) }
+        $due.Modes | Should -BeNullOrEmpty
+        $due.SecurityFindingKeys | Should -BeNullOrEmpty
+    }
+
+    # New-Entry has no such property, as an entry read from an older marker has none.
+    It 'reads a <class> entry with OnMainOutsideExamples <state> as due <mode>' -ForEach @(
+        @{ class = 'shipped'; mode = 'security'; state = 'true'; add = $true }
+        @{ class = 'shipped'; mode = 'security'; state = 'missing'; add = $false }
+        @{ class = 'fixture'; mode = 'weekly'; state = 'true'; add = $true }
+        @{ class = 'fixture'; mode = 'weekly'; state = 'missing'; add = $false }
+    ) {
+        $entry = New-Entry $class
+        if ($add) { $entry | Add-Member OnMainOutsideExamples $true }
+        (Get-Due @{ AuditEntries = @($entry) }).Modes | Should -Be @($mode)
+    }
+
+    It 'is not due weekly for a fixture deprecation that names no replacement, and is with one' {
+        $entry = { param($alternative)
+            [pscustomobject]@{ Key = 'deprecated|P'; Classification = 'fixture'; OnMain = $true
+                Kind = 'deprecated'; Alternative = $alternative } }
+        (Get-Due @{ AuditEntries = @(& $entry '') }).Modes | Should -BeNullOrEmpty
+        (Get-Due @{ AuditEntries = @(& $entry 'Q') }).Modes | Should -Be @('weekly')
+    }
+
+    It 'is due post-release <due> for release <tag> with examples on <examples>' -ForEach @(
+        @{ tag = '1.0.1'; examples = '1.1.0'; due = $false }
+        # As versions, not as text.
+        @{ tag = '1.10.0'; examples = '1.9.0'; due = $true }
+        # Neither side ordered: anything that differs is taken.
+        @{ tag = '1.1.0'; examples = '1.0.0-preview.2'; due = $true }
+    ) {
+        $result = Get-Due @{ LatestReleaseTag = $tag; ExamplesVersion = $examples }
+        ($result.Modes -contains 'post-release') | Should -Be $due
+    }
+
     It 'is due post-release when the tag is installable and the examples lag it' {
         (Get-Due @{ LatestReleaseTag = '1.1.0' }).Modes | Should -Be @('post-release')
     }
@@ -208,7 +250,7 @@ Describe 'what-is-due.ps1' {
 
         # Replaces GhStub's `gh` with one that answers each read differently.
         function Invoke-Due([string]$Release = "'1.0.0'", [int]$Status = 200, [string]$Issue = '[]',
-            [hashtable]$Labelled = @{}, [string]$Extra = '') {
+            [hashtable]$Labelled = @{}, [string]$Extra = '', [string]$NeedsYou = '[]') {
             $replies = @{ weekly = '[]'; security = '[]'; 'post-release' = '[]' }
             foreach ($name in $Labelled.Keys) { $replies[$name] = $Labelled[$name] }
             $stubs = @"
@@ -222,7 +264,9 @@ function gh {
             elseif (`$args[`$at + 1] -eq 'maintenance:security') { '$($replies.security)' }
             else { '$($replies['post-release'])' }
         }
-        'issue list' { '$Issue' }
+        'issue list' {
+            if (`$args -contains 'maintenance:needs-you') { '$NeedsYou' } else { '$Issue' }
+        }
         'run list' { '[{"createdAt":"2020-01-01T00:00:00Z"}]' }
         default { if (`$args[0] -ne 'api') { `$global:LASTEXITCODE = 1 } else { $Release } }
     }
@@ -281,6 +325,32 @@ function Invoke-WebRequest { [pscustomobject]@{ StatusCode = $Status } }
         }
         $r.ExitCode | Should -Be 0 -Because $r.Text
         ($r.Text | ConvertFrom-Json).Modes | Should -Be @('repair')
+    }
+
+    It 'does not take <mode> again while a needs-you issue <state> answers it' -ForEach @(
+        @{ mode = 'security'; state = 'OPEN'; marker = '<!-- finding:GHSA-ship|ship -->'; due = $false }
+        @{ mode = 'security'; state = 'CLOSED'; marker = '<!-- finding:GHSA-ship|ship -->'; due = $true }
+        @{ mode = 'weekly'; state = 'OPEN'; marker = '<!-- mode:weekly -->'; due = $false }
+        # The week's one attempt was made, whether or not the maintainer has closed the issue.
+        @{ mode = 'weekly'; state = 'CLOSED'; marker = '<!-- mode:weekly -->'; due = $false }
+        @{ mode = 'post-release'; state = 'OPEN'; marker = '<!-- mode:post-release -->'; due = $false }
+        @{ mode = 'post-release'; state = 'CLOSED'; marker = '<!-- mode:post-release -->'; due = $true }
+    ) {
+        $finding = { param($id, $project)
+            [pscustomobject]@{ Project = $project; PackageId = $id; ResolvedVersion = '1.0.0'
+                Kind = 'vulnerable'; Severity = 'high'; IsTransitive = $false; Alternative = ''
+                AdvisoryUrl = "https://github.com/advisories/GHSA-$id" }
+        }
+        $entries = @(Merge-AuditFindings -Main @(
+                (& $finding 'ship' 'src/L/L.csproj'), (& $finding 'fix' 'samples/S/S.csproj')))
+        $body = Format-AuditIssueBody -Entries $entries -MainSha abc -GeneratedAt ([datetime]'2027-01-01')
+        $issue = ConvertTo-Json -Compress @(@{ body = $body })
+        $needsYou = ConvertTo-Json -Compress @(@{ number = 3; state = $state
+                createdAt = '2999-01-01T00:00:00Z'; body = "x`n$marker" })
+
+        $r = Invoke-Due -Release "'9.9.9'" -Issue $issue -NeedsYou $needsYou
+        $r.ExitCode | Should -Be 0 -Because $r.Text
+        (($r.Text | ConvertFrom-Json).Modes -contains $mode) | Should -Be $due
     }
 
     It 'reads a 404 as no release yet' {

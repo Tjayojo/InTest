@@ -49,7 +49,7 @@ public class MaintenanceRoutineFilesTests
     }
 
     [TestMethod]
-    public void TheReviewerCannotWrite()
+    public void TheReviewerHasNoEditOrWriteTool()
     {
         // No "tools:" line means every tool, so exactly one must exist.
         var tools = Agent("intest-maintenance-reviewer")

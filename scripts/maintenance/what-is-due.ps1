@@ -65,6 +65,18 @@ try {
     $security = @(& $labelled security all body)
     $postRelease = @(& $labelled post-release open number)
 
+    # A run that had nothing to open leaves an issue instead, which answers like its pull request
+    # would have: an open one holds its findings or the post-release PR back, and a weekly one counts
+    # as that week's attempt whether or not it was closed. They go into Get-MaintenanceDue's *Pr*
+    # inputs, whose names are from before issues did this.
+    $needsYou = @(Get-GhList issue list --repo $Repo --label maintenance:needs-you --state all `
+            --limit 1000 --json 'number,state,createdAt,body')
+    $needsYouOpen = @($needsYou | Where-Object state -EQ 'OPEN')
+    $weeklyAttempts = @($weekly) +
+        @($needsYou | Where-Object { "$($_.body)".Contains('<!-- mode:weekly -->') })
+    $postReleaseAnswered = $postRelease.Count -gt 0 -or
+        @($needsYouOpen | Where-Object { "$($_.body)".Contains('<!-- mode:post-release -->') }).Count -gt 0
+
     # `--label` takes no wildcard, so every open PR is listed and filtered here. CANCELLED is left
     # out: a superseded run is not something to repair. `state` is what a commit status (not a check
     # run) reports.
@@ -135,14 +147,14 @@ try {
     $holds = Get-Content -Raw 'scripts/maintenance/holds.json' | ConvertFrom-Json
 
     $due = Get-MaintenanceDue -Now ([datetime]::UtcNow) `
-        -WeeklyPrCreatedAt @($weekly | ForEach-Object createdAt) `
+        -WeeklyPrCreatedAt @($weeklyAttempts | ForEach-Object createdAt) `
         -OutdatedInPolicy (Get-OutdatedInPolicyCount -Json $outdated -Holds $holds) `
         -AuditEntries $entries `
-        -SecurityPrBodies @($security | ForEach-Object body) `
+        -SecurityPrBodies @(@($security) + $needsYouOpen | ForEach-Object body) `
         -LatestReleaseTag $tag `
         -ReleaseInstallable $installable `
         -ExamplesVersion $versions[0] `
-        -PostReleasePrOpen ($postRelease.Count -gt 0) `
+        -PostReleasePrOpen $postReleaseAnswered `
         -FailingMaintenancePrs $failing `
         -LastAuditRunAt $lastAudit
     ConvertTo-Json -InputObject $due

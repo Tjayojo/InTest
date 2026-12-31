@@ -398,7 +398,8 @@ fixes above.
 
 The repair half is a Claude Code command, `/intest-maintenance`
 (`.claude/skills/intest-maintenance/SKILL.md`, with one procedure per mode beside it), which you
-schedule on your own machine. A run does at most one thing and ends at a pull request. It never
+schedule on your own machine. A run does at most one thing and ends at a pull request, or at an
+issue when it has nothing to open. It never
 merges, approves, tags or publishes, never pushes to `main` or force-pushes, and never edits
 `.github/`.
 
@@ -415,28 +416,36 @@ A run, in order:
 4. If `AuditStale` (no completed run of `audit.yml` in 3 days), makes sure an open issue labelled
    `maintenance:audit-stale` exists.
 5. Takes the first mode that is due. With none, it stops without starting an agent.
-6. Creates the branch `maintenance/<mode>-<yyyy-MM-dd>`; for `repair` it works from the pull
-   request's own branch. If the dated branch already exists, it stops and says so.
+6. Creates the branch `maintenance/<mode>-<yyyy-MM-dd>`; if the dated branch already exists, it
+   stops and says so. For `repair` it works from the pull request's own branch, and only a
+   `maintenance/*` branch of this repository, and labels the pull request
+   `maintenance:repair-attempted` before any agent starts.
 7. Launches the saved workflow `intest-maintenance-run`: an implementer agent, then a reviewer agent
    that is not told what the implementer says it did, then at most one repair and a re-review. If
    the workflow cannot be launched, the command runs the same phases itself and says so in the pull
    request. The reviewer fails a change for what it made worse, or left undone although policy had
-   an answer, never for a finding already on `origin/main` that policy has no answer for.
+   an answer, never for a finding already on `origin/main` that policy has no answer for. In
+   `security` it also says which finding keys are resolved, and only those are marked in the pull
+   request.
 8. Pushes and opens the pull request. A failed review makes it a **draft** that leads with the
-   reviewer's findings. With no commit, nothing is opened. If anything under `.github/` changed,
-   nothing is pushed.
-9. Removes the worktree, without `--force`; if git refuses, it says where the worktree is.
+   reviewer's findings. A `security` run with no commit or no resolved key, and a `weekly` or
+   `post-release` run with no commit, opens a `maintenance:needs-you` issue instead (see "Labels").
+   If anything under `.github/` changed, nothing is pushed.
+9. Removes the worktree, without `--force`; if git refuses, it says where the worktree is. Its
+   report lists other worktrees and `maintenance/*` branches it finds.
 
 #### Modes, in the order they are taken
 
 | Mode | Due when | What it does |
 |---|---|---|
-| `security` | the audit issue lists a shipped finding on `main` that no security pull request has answered | one pull request with the fixes that are within policy; an out-of-policy fix or a suppression is always a pull request of its own |
+| `security` | the audit issue lists a shipped finding on `main`, outside `examples/`, that no security pull request and no open needs-you issue has answered | one pull request with the fixes that are within policy; an out-of-policy fix or a suppression is always a pull request of its own |
 | `repair` | an open `maintenance:*` pull request has a failing check and no `maintenance:repair-attempted` | one attempt, pushed to that pull request (which goes back to draft if the review fails), with a comment giving the diagnosis |
-| `post-release` | the latest release is installable from nuget.org, `examples/` pin another version and no post-release pull request is open | moves the examples, `PackageValidationBaselineVersion` and the prose naming the release |
-| `weekly` | no weekly pull request was created since the last Monday 12:00 UTC, and something is outdated within policy or a fixture finding is on `main` | one consolidated update pull request |
+| `post-release` | the latest release is installable from nuget.org and newer than what `examples/` pin, and no post-release pull request or needs-you issue is open | moves the examples, `PackageValidationBaselineVersion` and the prose naming the release |
+| `weekly` | no weekly pull request or needs-you issue was created since the last Monday 12:00 UTC, and something is outdated within policy or a fixture finding is on `main` outside `examples/` | one consolidated update pull request |
 
-A shipped deprecation that names no replacement is only listed: it does not make `security` due.
+A deprecation that names no replacement is only listed: it makes neither `security` nor `weekly` due.
+A finding that is on `main` only under `examples/` makes neither due: the examples pin the published
+release, so a release and the post-release pull request fix it.
 
 #### Labels
 
@@ -448,6 +457,7 @@ A shipped deprecation that names no replacement is only listed: it does not make
 | `maintenance:out-of-policy` | the change breaks a rule of the dependency policy or a hold, or adds an advisory suppression; approving it is your decision |
 | `maintenance:repair-attempted` | the routine has had its one attempt and will not try again while the label is there |
 | `maintenance:audit-stale` | an issue, not a pull request: the daily audit has stopped running. Check that `audit.yml` is enabled, and close the issue yourself; the routine does not |
+| `maintenance:needs-you` | an issue: a run had nothing to open. Read it, act on it, and close it to let the routine try again (a `weekly` attempt still counts for its week, so the next one is after Monday 12:00 UTC). While it is open, its findings or the post-release follow-up are not taken again |
 
 #### Running, scheduling and stopping it
 
@@ -460,7 +470,15 @@ In a Claude Code session in the repository:
   to GitHub. It still fetches, makes and removes the worktree and restores into a temporary package
   cache, and it still refuses to run as the owner.
 
-To schedule it, create a daily scheduled task in the Claude desktop app that runs
+**Before you schedule it**, the repository owner must add a required reviewer on the
+`nuget-release` environment (repository Settings, Environments), so that a tag push waits for an
+approval before anything is published. Measured 2027-01-01 with
+`gh api repos/<owner>/<repo>/environments/nuget-release`: `protection_rules` was empty.
+`release.yml` publishes on a version tag push, and the routine's login can push tags. Every ban in
+the routine's files is prompt text; this environment rule is the control that does not depend on the
+routine behaving.
+
+Then, to schedule it, create a daily scheduled task in the Claude desktop app that runs
 `/intest-maintenance` in the repository's folder. That is the intended scheduler; an unattended run
 through it is in the "not yet measured" list below. It runs only while your machine is on; it decides
 from the state it finds, so a missed day costs a day. To stop it, disable or delete that task. The
@@ -478,9 +496,7 @@ to the routine, start a new session: an open one may not see new skill or agent 
   the times above.
 - **A release:** cut it as under "Branching and how a release is cut" below. Once it is installable,
   the routine prepares the post-release pull request; review and merge that.
-- **Once, and only the repository owner can:** add yourself as a required reviewer on the
-  `nuget-release` environment (repository Settings, Environments), so that a tag push waits for your
-  approval before anything is published.
+- **A `maintenance:needs-you` issue:** see "Labels" above.
 
 #### What has been proven
 
@@ -495,8 +511,9 @@ unattended scheduled run without a permission prompt.
 ### When the audit issue opens
 
 The routine prepares most of the fixes (a shipped finding under `security`, a fixture one in the
-weekly PR), but not a `fixed-on-main-unreleased` row, which needs your release, or a shipped
-deprecation that names no replacement, which is only listed. If it is not running, do it by hand:
+weekly PR), but not a `fixed-on-main-unreleased` row, which needs your release, a finding that is on
+`main` only under `examples/`, which needs a release too, or a deprecation that names no
+replacement, which is only listed. If it is not running, do it by hand:
 
 1. Read each row's `Class`, `State` and `Release by`.
 2. `fixed-on-main-unreleased` needs no code change, only a release.
@@ -562,13 +579,17 @@ step loudly if they do not. They have been run locally on Pester 5.9.2 and 6.3.0
   checkout the command runs in, not from the worktree. A checkout left on an old branch runs an old
   routine, and an uncommitted local edit to one of those files runs unattended.
 - A declined (closed, unmerged) security pull request is not reopened. That is by design: closing it
-  is your answer to that finding. A declined post-release pull request **is** proposed again by a
-  later run, because nothing marks it as declined.
+  is your answer to that finding. A declined post-release pull request **is** proposed again by the
+  next run, because nothing marks it as declined.
 - Any security pull request carrying a finding's marker answers it, a failed-review draft or a merged
   one included: `security` does not retry a failed draft, and does not raise the same key again after
   a regression.
-- A weekly or security run whose agents produce no commit opens nothing and is due again the next
-  day. For a security finding, which is first in order, the other modes wait behind it.
+- The weekly run takes every advisory fix that is within policy, so it may take one that you declined
+  as a security pull request.
+- If `gh pr create` fails after the push, the remote branch is left, and a run on a later day starts
+  again on a new one.
+- A run whose change touches `.github/` pushes and opens nothing, and unless it was a `repair` the
+  same mode is due again the next day.
 - The design says the audit issue keeps listing a suppressed advisory "marked suppressed". The issue
   has no such mark, and whether `dotnet list package --vulnerable` still lists an advisory under
   `NuGetAuditSuppress` has not been measured. No suppression exists today.
