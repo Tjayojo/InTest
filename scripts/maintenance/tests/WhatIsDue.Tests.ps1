@@ -179,12 +179,21 @@ Describe 'what-is-due.ps1' {
         )
 
         # Replaces GhStub's `gh` with one that answers each read differently.
-        function Invoke-Due([string]$Release = "'1.0.0'", [int]$Status = 200, [string]$Issue = '[]') {
+        function Invoke-Due([string]$Release = "'1.0.0'", [int]$Status = 200, [string]$Issue = '[]',
+            [hashtable]$Labelled = @{}) {
+            $replies = @{ weekly = '[]'; security = '[]'; 'post-release' = '[]' }
+            foreach ($name in $Labelled.Keys) { $replies[$name] = $Labelled[$name] }
             $stubs = @"
 function gh {
     `$global:LASTEXITCODE = 0
     switch ("`$(`$args[0]) `$(`$args[1])") {
-        'pr list' { if (`$args -contains '--label') { '[]' } else { '$open' } }
+        'pr list' {
+            `$at = [array]::IndexOf(`$args, '--label')
+            if (`$at -lt 0) { '$open' }
+            elseif (`$args[`$at + 1] -eq 'maintenance:weekly') { '$($replies.weekly)' }
+            elseif (`$args[`$at + 1] -eq 'maintenance:security') { '$($replies.security)' }
+            else { '$($replies['post-release'])' }
+        }
         'issue list' { '$Issue' }
         'run list' { '[{"createdAt":"2020-01-01T00:00:00Z"}]' }
         default { if (`$args[0] -ne 'api') { `$global:LASTEXITCODE = 1 } else { $Release } }
@@ -203,6 +212,31 @@ function Invoke-WebRequest { [pscustomobject]@{ StatusCode = $Status } }
         $due.Modes | Should -Be @('repair', 'post-release')
         $due.AuditStale | Should -BeTrue
         ($due.Reasons -join ' ') | Should -Match '#1, #5\b'
+    }
+
+    It 'feeds the audit issue and each labelled PR list into the decision' {
+        $finding = { param($id, $project)
+            [pscustomobject]@{ Project = $project; PackageId = $id; ResolvedVersion = '1.0.0'
+                Kind = 'vulnerable'; Severity = 'high'; IsTransitive = $false; Alternative = ''
+                AdvisoryUrl = "https://github.com/advisories/GHSA-$id" }
+        }
+        # One shipped and one fixture finding, both on main.
+        $entries = @(Merge-AuditFindings -Main @(
+                (& $finding 'ship' 'src/L/L.csproj'), (& $finding 'fix' 'samples/S/S.csproj')))
+        $body = Format-AuditIssueBody -Entries $entries -MainSha abc -GeneratedAt ([datetime]'2027-01-01')
+        $issue = ConvertTo-Json -Compress @(@{ body = $body })
+
+        $r = Invoke-Due -Release "'9.9.9'" -Issue $issue
+        $r.ExitCode | Should -Be 0 -Because $r.Text
+        ($r.Text | ConvertFrom-Json).Modes | Should -Be @('security', 'repair', 'post-release', 'weekly')
+
+        $r = Invoke-Due -Release "'9.9.9'" -Issue $issue -Labelled @{
+            weekly         = '[{"createdAt":"2999-01-01T00:00:00Z"}]'
+            security       = '[{"body":"<!-- finding:GHSA-ship|ship -->"}]'
+            'post-release' = '[{"number":9}]'
+        }
+        $r.ExitCode | Should -Be 0 -Because $r.Text
+        ($r.Text | ConvertFrom-Json).Modes | Should -Be @('repair')
     }
 
     It 'reads a 404 as no release yet' {

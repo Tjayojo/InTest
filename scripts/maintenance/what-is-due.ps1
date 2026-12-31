@@ -6,7 +6,9 @@
     The routine's read-only first step: it gathers the inputs with `gh`, `dotnet` and one nuget.org
     request, and Get-MaintenanceDue (Maintenance.psm1) decides. It writes nothing to GitHub. One
     known effect on disk: it restores InTest.sln in the checkout it is run from, which writes the
-    git-ignored obj/ directories (and fills the package cache below).
+    git-ignored obj/ directories (and fills the package cache below); obj/project.assets.json then
+    points at that temp cache, so once temp is cleaned a `--no-restore` build here fails until it is
+    restored again.
 
     A failed input is an error, never "nothing due": the script then exits non-zero and prints no
     JSON. The one benign failure is HTTP 404 for the latest release, meaning there is none yet.
@@ -95,11 +97,13 @@ try {
     # The registration index, not the flat container: a package is listed there minutes before
     # `dotnet tool install` can resolve it (CLAUDE.md). Measured 2026-12-31: a HEAD request answers
     # 200 for intest.cli 1.0.0 and 404 for 9.9.9; -SkipHttpErrorCheck makes the 404 a result
-    # instead of an exception. A network failure still throws.
+    # instead of an exception. A network failure or a timeout still throws (measured with an
+    # unroutable address and -TimeoutSec 2). The URL is lowercased because the path is
+    # case-sensitive: measured 2026-12-31, InTest.Cli/1.0.0 answers 404 and intest.cli/1.0.0 200.
     $installable = $false
     if ($tag) {
         $leaf = "https://api.nuget.org/v3/registration5-gz-semver2/intest.cli/$($tag.ToLowerInvariant()).json"
-        $status = (Invoke-WebRequest -Uri $leaf -Method Head -SkipHttpErrorCheck).StatusCode
+        $status = (Invoke-WebRequest -Uri $leaf -Method Head -SkipHttpErrorCheck -TimeoutSec 60).StatusCode
         if ($status -notin 200, 404) { throw "$leaf answered HTTP $status." }
         $installable = $status -eq 200
     }
