@@ -81,6 +81,6 @@
          Duende.IdentityServer (samples/Identity.Server), resolves Microsoft.Bcl.Cryptography
          10.0.2. Needs the matching PackageReference in both projects. Remove all three once
          those parents resolve a fixed version on their own. -->
-    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
   </ItemGroup>
 </Project>
