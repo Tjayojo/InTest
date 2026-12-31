@@ -15,8 +15,6 @@ so referencing this package instead of a hypothetical all-in-one package changes
 You don't reference this package by hand: `intest init` adds it to the generated project's
 `.csproj` automatically, pinned to a version compatible with the CLI that generated the project.
 
-xUnit and NUnit adapters are not shipped yet — MSTest is the only supported test framework today.
-
 Full documentation, including the compatibility contract between `InTest.Cli` and the runtime
 packages, lives in the [InTest repository](https://github.com/Tjayojo/intest) — start with
 [`docs/getting-started.md`](https://github.com/Tjayojo/intest/blob/main/docs/getting-started.md).

@@ -6,12 +6,15 @@ and identity/auth plumbing that a test-framework adapter package delegates to at
 package names no test framework and pulls in none — nothing here references MSTest, xUnit, or
 NUnit.
 
-You don't reference this package directly. An MSTest project references
-[`InTest.Runtime.MSTest`](https://www.nuget.org/packages/InTest.Runtime.MSTest) instead, which
-brings this package in transitively along with the MSTest-specific `TestHost` and `ApiTestBase`
-types a generated project's test classes actually call into. `intest init` adds the adapter
-package to the generated project's `.csproj` automatically, pinned to a version compatible with
-the CLI that generated the project. xUnit and NUnit adapters are not shipped yet.
+You don't reference this package directly. A generated project references the adapter for its test
+framework instead —
+[`InTest.Runtime.MSTest`](https://www.nuget.org/packages/InTest.Runtime.MSTest),
+[`InTest.Runtime.xUnit`](https://www.nuget.org/packages/InTest.Runtime.xUnit) or
+[`InTest.Runtime.NUnit`](https://www.nuget.org/packages/InTest.Runtime.NUnit) — which brings this
+package in transitively along with the framework-specific `TestHost` and `ApiTestBase` types the
+generated test classes actually call into. `intest init` adds the adapter package to the generated
+project's `.csproj` automatically, pinned to a version compatible with the CLI that generated the
+project.
 
 Full documentation, including the compatibility contract between `InTest.Cli` and the runtime
 packages, lives in the [InTest repository](https://github.com/Tjayojo/intest) — start
