@@ -17,13 +17,13 @@ than a service level.
 
 ## Supported versions
 
-`InTest.Cli` and `InTest.Runtime` `0.1.0-preview.1` are published to nuget.org (see
-`docs/v0-acceptance.md`). It is a v0 prerelease: expect breaking changes before a `0.1.0`
-stable release, and report anything you find against it.
+All five packages — `InTest.Cli`, `InTest.Runtime`, `InTest.Runtime.MSTest`,
+`InTest.Runtime.xUnit` and `InTest.Runtime.NUnit` — are published to nuget.org at `1.0.0`. `1.x`
+is the current major and receives fixes.
 
-The current-major/previous-major, 12-months-supported policy (§3 of the design spec) starts to
-apply once a `1.x` major exists. Until then there is no previous major to patch — fixes go to
-whatever the current `0.x` prerelease is.
+The previous major is supported for 12 months after its successor ships (§3 of the design spec).
+That policy now applies, but there is no previous major yet: the `0.1.0-preview.*` releases were
+prereleases, not a major. They are not supported, and the fix is to upgrade to `1.x`.
 
 ## Scope
 

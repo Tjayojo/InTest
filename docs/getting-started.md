@@ -27,9 +27,8 @@ integration test suite running as a post-deployment gate.
 > (Phase 0), `fixtures promote` (Phase 5), `assertions add`, `generate --emit-plan`,
 > variation tests, and YAML input — from a file or a URL alike. A URL `spec.source` **is** built
 > (Phase 1): `generate` snapshots it to a committed `spec.json`.
-> `InTest.Cli` and `InTest.Runtime` `0.1.0-preview.1` are published to nuget.org as a
-> prerelease — see the Prerequisites and Phase 2 below for what that does and does not change
-> about this walkthrough.
+> All five InTest packages are published to nuget.org at `1.0.0`, a stable release — see the
+> Prerequisites and Phase 2 below for what that does and does not change about this walkthrough.
 >
 > The walkthrough is kept whole rather than trimmed to what ships, because tracing it end to end
 > is what finds gaps — it is how the unowned creation of the first fixture files was caught, and
@@ -50,8 +49,8 @@ Running example: an `Orders` API using Swashbuckle, deployed to a `staging` envi
 | Spec | OpenAPI 3.x, JSON — a **local file**, or a URL InTest can reach anonymously. YAML is not built yet |
 | API | Deployed and reachable from wherever the tests run |
 
-`InTest.Cli` and `InTest.Runtime` `0.1.0-preview.1` are published to nuget.org as a prerelease
-— a global `dotnet tool install -g InTest.Cli --version 0.1.0-preview.1` gets you a working
+All five InTest packages are published to nuget.org at `1.0.0`, a stable release
+— a global `dotnet tool install -g InTest.Cli --version 1.0.0` gets you a working
 `intest` on `PATH` for Phase 0/2 without building anything. Building from source is still how
 you get any change past that tag.
 
@@ -150,7 +149,7 @@ intest init --name Orders.ApiTests --spec ../Orders/bin/Debug/net10.0/orders.jso
 | File | Owner | Purpose |
 |---|---|---|
 | `intest.json` | yours | Configuration, including `project.framework` — `"mstest"` below, `"xunit"` or `"nunit"` if you chose one of those |
-| `Orders.ApiTests.csproj` | yours | Pins packages — including `InTest.Runtime.MSTest`, which brings in `InTest.Runtime` transitively at the same version — copies the spec to output, sets `RunSettingsFilePath`, adds the `INTEST0001` guard |
+| `Orders.ApiTests.csproj` | yours | Pins packages — including `InTest.Runtime.MSTest`, which brings in `InTest.Runtime` transitively at the same version — declares `<InTestSpecSource>` (the build-time copy of the spec to output that it names is not built yet), sets `RunSettingsFilePath`, adds the `INTEST0001` guard |
 | `AssemblyInfo.cs` | yours | `[assembly: DoNotParallelize]` — the **only** place parallelization is declared |
 | `TestStartup.cs` | yours | DI registrations, named `HttpClient`, handlers |
 | `OrdersTestBase.cs` | yours | Your shared helpers; derives from `ApiTestBase` |
@@ -220,8 +219,8 @@ version this project just pinned, where a stray global copy on `PATH` would not 
 see [`v0-acceptance.md`](v0-acceptance.md) for the experiment). `init` above is the one exception,
 shown bare: it is what *creates* the manifest, so there is nothing yet to restore against.
 Getting a working `intest` on `PATH` to run `init` at all is now an ordinary global install —
-`dotnet tool install -g InTest.Cli --version 0.1.0-preview.1` resolves against the published
-prerelease on nuget.org, no local feed required (see `docs/v0-acceptance.md`'s publish record).
+`dotnet tool install -g InTest.Cli --version 1.0.0` resolves against the published release on
+nuget.org, no local feed required.
 Building from source remains the only way to pick up anything past that tag.
 
 ---
@@ -933,8 +932,8 @@ element. On an NUnit run the reason lands in **both** `<StdOut>` and `<ErrorInfo
 superset of xUnit's placement.
 
 **A stale local package cache can shadow a fresh build.** This is specifically a trap for
-testing an *unpublished* change: `InTest.Cli`/`InTest.Runtime` `0.1.0-preview.1` are published
-to nuget.org now, so an ordinary Phase 2 restore against a released version no
+testing an *unpublished* change: all five packages are published to nuget.org at
+`1.0.0`, so an ordinary Phase 2 restore against a released version no
 longer needs a local feed at all. Iterating on a change ahead of the last published tag still
 does — a scaffolded project resolves `InTest.Runtime.MSTest`, `InTest.Runtime.xUnit` or
 `InTest.Runtime.NUnit` (whichever matches `--framework`; any of the three brings in

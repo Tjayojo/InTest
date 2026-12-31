@@ -9,13 +9,13 @@ runs, `generate --check`/`upgrade` by v1-e Task 6 — see
 `assertions add` and `generate --emit-plan` don't exist yet — that doc's own preamble tracks the
 gap precisely, and is the source of truth if this file and it ever disagree.
 All five packages — `InTest.Cli`, `InTest.Runtime`, `InTest.Runtime.MSTest`,
-`InTest.Runtime.xUnit` and `InTest.Runtime.NUnit` — are published to nuget.org as a prerelease at
-`0.1.0-preview.2` (see "Branching and how a release is cut" below); building from source is still
+`InTest.Runtime.xUnit` and `InTest.Runtime.NUnit` — are published to nuget.org as a stable release
+at `1.0.0` (see "Branching and how a release is cut" below); building from source is still
 how you try anything past that tag. The third, fourth and fifth package — `InTest.Runtime.MSTest`,
 `InTest.Runtime.xUnit` and `InTest.Runtime.NUnit`, the MSTest, xUnit and NUnit adapters split out
-of `InTest.Runtime`, described in "Releases" below — were published for the first time in this
-release, each resolving `InTest.Runtime 0.1.0-preview.2` transitively. `examples/` referenced the
-neutral `InTest.Runtime` package directly until this release, only because no adapter existed on
+of `InTest.Runtime`, described in "Releases" below — were published for the first time in
+`0.1.0-preview.2`, each resolving `InTest.Runtime 0.1.0-preview.2` transitively. `examples/`
+referenced the neutral `InTest.Runtime` package directly until that release, only because no adapter existed on
 nuget.org to reference; both examples now pin `InTest.Runtime.MSTest` at `0.1.0-preview.2` and
 get `InTest.Runtime` transitively at the identical version, which is what a generated project
 has referenced since the split. The
@@ -470,12 +470,12 @@ MinVer from git tags and commit height, with no CI-injected suffix and no counte
 `0.1.0-preview.0.<height>` today, since nothing has been tagged yet. **That artifact is not
 published anywhere.** It exists only as a downloadable file attached to the Actions run that built
 it. This distinction is load-bearing, not pedantic — nuget.org versions are permanent and
-undeletable once pushed, so treating a merge artifact as published would burn the version space of
-a package that has not shipped once. Publishing stays a separate, manual, deliberate act
-(`[publish-stays-manual]`); nothing in this repository has ever pushed a package to nuget.org.
+undeletable once pushed, so treating a merge artifact as published would burn version space on
+a build nobody chose to ship. Publishing stays a separate, manual, deliberate act
+(`[publish-stays-manual]`); no merge pushes a package to nuget.org.
 
-**What a tag produces.** `git tag 0.1.0-preview.1` (a publishable preview) or `git tag 0.1.0` (the
-first stable release), pushed with `git push origin <tag>`, makes the build at that commit exact —
+**What a tag produces.** `git tag 0.1.0-preview.1` (a publishable preview) or `git tag 1.0.0` (a
+stable release), pushed with `git push origin <tag>`, makes the build at that commit exact —
 no prerelease height, because MinVer only appends `.<height>` to a commit that is not itself an
 exact tag match. `pack.yml` also runs on any tag push, on any branch, and its tag-match check
 (`scripts/ci/pack-and-verify.ps1 -ExpectedTag`) fails the build if the packed version and the
@@ -500,7 +500,7 @@ it.
    commit it to `main` — **before** tagging, since the tag is the release and the changelog
    entry has to exist before the version it describes does.
 3. Tag that commit and push the tag: `git tag 0.1.0-preview.1 && git push origin 0.1.0-preview.1`
-   (or `0.1.0` for a stable release). Use a plain SemVer shape — `release.yml`'s trigger only fires
+   (or `1.0.0` for a stable release). Use a plain SemVer shape — `release.yml`'s trigger only fires
    on `X.Y.Z` or `X.Y.Z-<label>`; see its header comment for exactly what its tag-filter glob does
    and does not accept.
 4. `pack.yml` packs and verifies all five packages at exactly that tag's version and uploads them
@@ -563,8 +563,8 @@ ordinary registration-index lag, not a failed publish. **Still unproven:** every
 `0.1.0-preview.1` paragraph above already listed as unproven by a single run remains unproven by
 two — a stable (non-preview) tag and a second OS for the `publish` job specifically.
 
-**Patching an old major.** There are zero shipped releases today, so nothing needs this yet.
-Once one exists, cut `release/N.x` **on demand**, from the relevant tag, rather than maintaining a
+**Patching an old major.** `1.x` is the first major, so there is no old one and nothing needs this
+yet. Once a successor ships, cut `release/N.x` **on demand**, from the relevant tag, rather than maintaining a
 permanent branch against a need that has not arrived — the same practice `dotnet/runtime` follows,
 and the reason a second long-lived branch was rejected above.
 
@@ -626,10 +626,30 @@ push itself remains a real, one-time or per-release, human step — see `docs/su
    exposed is already fixed — `InitCommand.cs` interpolates `CliVersion.Current` rather than a
    literal, guarded by `PackageVersionCouplingTests` — so this step is just "tests are green", not
    a manual check.
-2. Reserve the `InTest.` NuGet ID prefix. The IDs are unclaimed today; the first push claims them.
-   Unrelated to trusted publishing — nuget.org's trusted-publishing policy binds a package *owner*,
-   not a reserved ID, so this step is only about the prefix-reservation benefit itself (protecting
-   `InTest.*` from being claimed by an unrelated package), not a publishing prerequisite.
+2. Reserve the `InTest.` NuGet ID prefix. **Applied 2026-11-06 — email sent, awaiting nuget.org's
+   reply; nothing else in this checklist is blocked on it.** The five IDs themselves are no
+   longer unclaimed — the `0.1.0-preview.1` and `0.1.0-preview.2` pushes claimed every one of them
+   on this owner's account — so what is left to gain is the prefix itself: `InTest.<anything>` we
+   have not published cannot then be taken by an unrelated owner, and the published five get the
+   "Prefix Reserved" check mark. Unrelated to trusted publishing — nuget.org's trusted-publishing
+   policy binds a package *owner*, not a reserved ID — so this was never a publishing prerequisite
+   and is not one now.
+
+   There is no form and no API for it: per
+   <https://learn.microsoft.com/nuget/nuget-org/id-prefix-reservation#id-prefix-reservation-application-process>
+   (read 2026-11-06), an application is **an email to `account@nuget.org`** naming the nuget.org
+   owner display name and the prefixes requested. Request `InTest` rather than `InTest.` so the
+   bare `InTest` id is covered along with `InTest.*`. Do **not** ask for the prefix to be made
+   public (an advanced option in the same doc) — a public prefix keeps the check mark but stops
+   blocking other owners' submissions, which is the entire benefit being sought here.
+
+   Of the three acceptance criteria in that doc, the weak one is the first: `InTest` identifies the
+   *product*, not the owner (`Tjay Ojo`). The other two are fine — six characters, not a generic
+   English word, and an unrelated `InTest.*` package would be actively confusing. The three
+   publishing best practices the same doc attaches are already satisfied by construction, and
+   `scripts/ci/pack-and-verify.ps1` keeps them that way: one consistent `<Authors>` across all five
+   (`Directory.Build.props`), `<PackageLicenseExpression>MIT</PackageLicenseExpression>` rather
+   than the deprecated `licenseUrl`, and an embedded `<PackageIcon>` rather than `iconUrl`.
 3. One-time nuget.org account hygiene: sign in with a Microsoft account, enable two-factor
    authentication, enable "email me when a package is published".
 4. **Create the NuGet Trusted Publishing policy** on the nuget.org account that will own these
