@@ -1,6 +1,7 @@
 # InTest maintenance routine — design
 
-**Status:** proposed 2026-12-31, awaiting the maintainer's approval. Nothing here is built.
+**Status:** approved; implemented by `docs/superpowers/plans/2026-12-31-maintenance-routine.md`.
+Its Phase 1 (detection and reporting) is built; Phase 2 (the scheduled routine) is not yet.
 
 ## Intent
 

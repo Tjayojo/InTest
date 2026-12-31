@@ -280,6 +280,14 @@ this risk today: nothing else in `Directory.Packages.props` starts with `Microso
 `NSwag.`, and the file's comments explain why (`Microsoft.AspNetCore.OpenApi` shares the substring
 "OpenApi" but not the prefix; `NJsonSchema` does not start with `NSwag.` at all).
 
+**Some updates are ignored on purpose.** The `ignore` block holds the .NET servicing packages to
+their major, holds `System.CommandLine`, `Swashbuckle.AspNetCore` and the two transitive security
+pins to theirs, and holds `NSwag.*` and `Microsoft.Extensions.ApiDescription.Server` below named
+versions. Every entry uses `update-types`, never `versions`, so that none suppresses a security
+update (the evidence is at the top of the block; `HoldsFileTests` enforces it).
+`scripts/maintenance/holds.json` is the machine-readable list of what is held and what lifts each
+hold, read by the quarterly review under "Maintenance" below. A new ignore needs its entry there.
+
 **What Dependabot enforces mechanically:** a version bump proposal against
 `Directory.Packages.props`, nothing more. For `github-actions`, it keeps an action pinned to a
 commit SHA (it does not rewrite the pin to a mutable tag) and updates the trailing `# vX.Y.Z`
@@ -316,6 +324,116 @@ as the reason the coupling needed to become mechanical rather than a matter of d
 ([pin-the-sdk], `docs/superpowers/plans/2026-08-22-intest-ci.md`). Dependabot has no
 `dotnet-sdk`/`global.json` ecosystem, so that pin is not part of this automation at all — bumping
 it remains a deliberate, hand-made edit, same as before this file existed.
+
+## Maintenance
+
+An advisory is published whether or not anyone pushes, so `.github/workflows/audit.yml` looks once a
+day (and on demand, `gh workflow run audit.yml`). It detects and reports only: it changes no code,
+merges nothing and publishes nothing. The design, with what was rejected, is
+`docs/superpowers/specs/2026-12-31-maintenance-routine-design.md`; how each step behaves is in the
+header comments of the workflow and the scripts it runs.
+
+### What the daily audit checks, and where the result appears
+
+It lists vulnerable packages (transitive included) and deprecated packages in two trees:
+
+- **`main`**: `InTest.sln` and every project under `examples/`.
+- **The latest GitHub release's tag**: `InTest.sln` only, because at a tag the examples still pin
+  the previous release (`[tag-without-examples]`, `scripts/ci/dependency-audit.ps1`). On `main`,
+  between a tag push and the post-release version bump, a finding in `examples/` is real: the bump
+  is pending.
+
+The result is **one open issue labelled `dependency-audit`**. It is created at the first finding,
+rewritten daily, given a comment when a finding is new (editing an issue body notifies nobody), and
+closed by the workflow once there are no findings. A finding fixed on `main` but still in the release
+is listed as `fixed-on-main-unreleased`.
+
+A run that cannot examine a tree never reports it clean:
+
+- A failed restore or `dotnet list` fails the run and leaves the issue untouched.
+- If the release tag cannot be checked out, `main` is still audited, the issue says no release tag
+  was audited and keeps the last known release findings, and the run is then failed on purpose.
+- If the repository has no release, only `main` is audited, and that is not a failure.
+
+### Shipped and fixture
+
+A finding is **shipped** if it reaches one of the five packed projects under `src/`, or is in a
+package that `intest init` scaffolds into an adopter's project. Everything else is **fixture**:
+`samples/`, `tests/` and `examples/`.
+
+The build follows the same line (`[packable-means-shipped]`, `Directory.Build.targets`). A NuGet
+audit finding fails the build in a project that can be packed and is only a warning in one that
+cannot. The warning silences nothing: the audit issue is what reports it.
+
+### Response times
+
+| Finding | Ready PR | Published release |
+|---|---|---|
+| Shipped, high or critical | within **2 days** of the advisory | within **7 days** |
+| Shipped, moderate or low | next weekly PR | within **30 days** |
+| Shipped deprecation that names a replacement | next weekly PR | within **30 days** |
+| Fixture only | next weekly PR | no release |
+
+A deprecation has no publication date, so its 30 days start when the audit first saw it. A shipped
+deprecation that names no replacement is listed with no deadline.
+
+"Next weekly PR" means one consolidated update PR. The scheduled routine that will prepare it (and
+the fixes above) does not exist yet; until it does, the maintainer opens that PR by hand.
+
+### When the audit issue opens
+
+1. Read each row's `Class`, `State` and `Release by`.
+2. `fixed-on-main-unreleased` needs no code change, only a release.
+3. For a shipped finding, open a PR that moves `Directory.Packages.props` and the sites coupled to it
+   (see "Automated dependency updates" above). Pinning a transitive package takes both a
+   `PackageVersion` and a `PackageReference`, with a `Transitive pin for GHSA-...` comment directly
+   above the `PackageVersion`, which is where the quarterly review looks for it. Add a `Security`
+   entry to `CHANGELOG.md`, then merge and release within the time above.
+4. A fixture finding goes into the next weekly PR.
+5. Leave the issue open; the workflow closes it.
+
+**Which version number.** If `main` since the last tag holds only patch-level changes, tag the next
+patch. If it holds anything more, release it as the next minor: the compatibility contract in
+"Releases" below makes a minor safe for adopters, and it avoids a patch branch.
+
+**Dependency floors.** A shipped package's dependency floor rises only in a minor release, unless an
+advisory requires it sooner: raising it forces every adopter who pins the older version to change
+their project (`[patch-release-rule]` in the design).
+
+### The quarterly review
+
+On the first day of January, April, July and October the same workflow opens a checklist issue
+labelled `held-back-review`: each entry in `scripts/maintenance/holds.json`, newer major versions,
+the SDK pin, the transitive security pins, and settings only a person can check. Tick each box. Run
+it on demand with `gh workflow run audit.yml -f job=held-back-review`. One of its boxes asks about
+the scheduled routine; there is none to check yet.
+
+**A schedule can stop without anything turning red.** GitHub disables a scheduled workflow after 60
+days without repository activity (from GitHub's documentation, not measured here). Nothing watches
+for that yet, so check that the workflow is enabled and has run recently if the repository has been
+quiet.
+
+### Testing the scripts
+
+```bash
+pwsh -NoProfile -Command "Invoke-Pester -Path scripts/maintenance/tests -CI"
+```
+
+This needs Pester 5 or later; Windows ships only 3.4, so install it with
+`Install-Module Pester -MinimumVersion 5.0.0 -Scope CurrentUser -Force -SkipPublisherCheck`. CI runs
+the tests in the `fast` job on Pester 5, and they have also been run locally on Pester 6.3.0. `-CI`
+writes `testResults.xml`, which git ignores.
+
+### Known limits
+
+- A vulnerable package that is only a *transitive* dependency of a scaffold pin, and is seen only
+  outside `src/`, is classified fixture although an adopter would receive it.
+- GitHub caps an issue body at 65,536 characters, and the audit fails rather than send a longer one.
+  11 entries rendered to about 16,500 characters, so roughly 40 multi-project entries would hit it.
+- If a release is deleted for good while its findings are listed, those carried findings keep the
+  issue open until someone closes it by hand.
+- The `gh` calls that write (create, comment, edit, close) and the workflow itself have not run
+  before the first scheduled or manual run on `main`.
 
 ## Scope requests
 
@@ -363,7 +481,8 @@ matrixed over `ubuntu-latest` and `windows-latest` — three jobs, six runs per 
   `InTest.Runtime.XUnit.Tests`, was added to this job as a **separate direct-executable step**,
   not another `dotnet test` line — a solution-level `dotnet test InTest.sln` fails outright once
   both frameworks' projects exist in one solution (the xUnit project errors on the VSTest target
-  while the MSTest ones run and pass).
+  while the MSTest ones run and pass). The same job runs the maintenance scripts' Pester tests
+  (`scripts/maintenance/tests`; see "Maintenance" above).
 - **`golden`** — `InTest.Golden.Tests` alone, in its own parallel job specifically so its
   ~90–107s cannot delay the verdict `fast` gives in a fraction of that time. CLAUDE.md: it is
   "the only suite that proves generated code both compiles and runs."
@@ -398,6 +517,10 @@ and the workflow file has been checked with `actionlint`. The GitHub Actions run
 scheduling, cache save/restore, matrix fan-out, trigger firing — is a different thing from the
 commands it runs, and is proven only by real runs on GitHub's infrastructure, not by either of
 those checks.
+
+**A separate workflow, `.github/workflows/audit.yml`,** runs on a schedule and on manual dispatch,
+never on a push or a pull request: the daily dependency audit and the quarterly held-back review. It
+gates nothing; see "Maintenance" above.
 
 ## Changelog
 
