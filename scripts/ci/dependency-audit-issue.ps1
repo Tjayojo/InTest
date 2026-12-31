@@ -8,13 +8,15 @@
 
     The issue is the open one labelled `dependency-audit`. The action taken is one of:
 
-        none     no findings and no open issue; also no findings, no tag audited, and the open issue
-                 lists a release finding, which therefore cannot be called fixed (left untouched)
+        none     no findings and no open issue
         create   findings and no open issue
         update   the body is replaced
         comment  the body is replaced and a comment names the findings that are new
                  ([comment-on-new]: editing a body notifies nobody)
         close    no findings and an open issue: comment that both refs are clean, then close
+
+    With no tag audited, release findings already listed in the open issue are carried over as they
+    were, so the issue cannot close over a release nobody re-checked.
 
     Any failure (a missing or malformed findings file, a failed `gh` read, an oversized body) ends
     the script non-zero before the issue is touched. The one tolerated failure is an advisory's
@@ -101,6 +103,23 @@ if ($useGh) {
 # Assigned directly: the module returns the array itself, and $null means "no marker".
 $previous = Read-AuditIssueMarker -Body $existingBody
 
+# Review Focus 4: with no tag audited, what the issue last said about the release cannot be
+# re-checked (failed checkout, or a release since deleted), so it is carried over, not dropped.
+# Dropping it would let a later clean `main` close the issue, and would reset FirstSeen.
+$carried = @(if (-not $TagName) { $previous | Where-Object { $_.OnTag } })
+foreach ($old in $carried) {
+    $entry = $entries | Where-Object Key -CEQ $old.Key
+    if ($entry) {
+        $entry.OnTag = $true
+        if ($old.Classification -eq 'shipped') { $entry.Classification = 'shipped' }
+    }
+    else {
+        $old.OnMain = $false
+        $old.State = 'fixed-on-main-unreleased'
+        $entries += $old
+    }
+}
+
 $now = [datetime]::UtcNow
 $firstSeen = @{}
 foreach ($old in $previous) { $firstSeen[$old.Key] = $old.FirstSeen }
@@ -128,18 +147,18 @@ foreach ($entry in $entries) {
 
 $body = Format-AuditIssueBody -Entries $entries -Published $published -MainSha $MainSha `
     -TagName $TagName -GeneratedAt $now
+if ($carried.Count -gt 0) {
+    $head, $rest = $body -split "`n", 2
+    $body = "$head Findings shown for the release are its last known state, not a fresh result.`n$rest"
+}
 
 # The body holds every entry twice (table row and base64 marker), and GitHub caps it.
 if ($body.Length -gt 65536) {
     throw "The issue body is $($body.Length) characters; GitHub accepts at most 65536. Not sent."
 }
 
-# With no tag audited, an earlier release finding (there was a release then) cannot be re-checked:
-# a failed tag checkout, or a release that has since disappeared, must not read as a clean one.
-$unchecked = -not $TagName -and @($previous | Where-Object { $_.OnTag }).Count -gt 0
-
 $action = if ($entries.Count -eq 0) {
-    if (-not $hasIssue -or $unchecked) { 'none' } else { 'close' }
+    if (-not $hasIssue) { 'none' } else { 'close' }
 }
 elseif (-not $hasIssue) { 'create' }
 elseif ($new.Count -gt 0) { 'comment' }
@@ -160,8 +179,6 @@ foreach ($entry in $entries) {
         ($entry.Kind -eq 'vulnerable' ? 'unknown' : '-')
     Write-Host "  $($entry.Key) | $($entry.Classification) | $($entry.State) | published: $day"
 }
-if ($unchecked) { Write-Warning 'No release tag audited, but the open issue lists a release finding.' }
-
 if ($DryRun) {
     Write-Host ''
     Write-Host $body

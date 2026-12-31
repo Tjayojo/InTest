@@ -121,11 +121,46 @@ Describe 'dependency-audit-issue.ps1' {
         (Invoke-Issue ($dirty + '-ExistingIssueBody' + $open)).Text | Should -Not -Match 'Action: close'
     }
 
-    It 'leaves the issue open when a release finding cannot be re-checked' {
-        $open = New-IssueBody -Tag @(New-Finding 'P')
+    # Review Focus 4, over three runs: A is only in the release, B is in the release and on main.
+    It 'keeps release findings while the release cannot be audited, and never closes over them' {
+        $firstSeen = [datetime]'2026-12-03'
+        $onMain = New-Finding 'B'
+        $run1 = New-IssueBody -Main @($onMain) -FirstSeen $firstSeen `
+            -Tag @((New-Finding 'A'), (New-Finding 'B' -Project 'src/L/L.csproj'))
+        $mainHasB = Write-Findings 'b.json' @($onMain)
+
+        $run2 = Invoke-Issue '-MainFindings', $mainHasB, '-ExistingIssueBody', $run1
+        $run2.Text | Should -Match 'Action: update'
+        $run2.Text | Should -Match 'No release tag was audited'
+        $run2.Text | Should -Match 'last known state'
+        $entries = Read-AuditIssueMarker -Body $run2.Text
+        $a = $entries | Where-Object PackageId -EQ 'A'
+        $a.State | Should -Be 'fixed-on-main-unreleased'
+        $a.FirstSeen | Should -Be $firstSeen
+        $b = $entries | Where-Object PackageId -EQ 'B'
+        $b.State | Should -Be 'open'
+        $b.OnTag | Should -BeTrue
+        $b.Classification | Should -Be 'shipped'
+
+        $mainHasC = Write-Findings 'bc.json' @($onMain, (New-Finding 'C'))
+        $added = Invoke-Issue '-MainFindings', $mainHasC, '-ExistingIssueBody', $run1
+        $added.Text | Should -Match 'Action: comment'
+        $added.Text | Should -Match '- `GHSA-aaaa-bbbb-cccc\|C`'
+        $added.Text | Should -Not -Match '- `GHSA-aaaa-bbbb-cccc\|A`'
+
+        $run3 = Invoke-Issue '-MainFindings', $none, '-ExistingIssueBody', $run2.Text
+        $run3.Text | Should -Match 'Action: update'
+        $entries = Read-AuditIssueMarker -Body $run3.Text
+        $entries.PackageId | Sort-Object | Should -Be @('A', 'B')
+        $entries.State | Should -Be @('fixed-on-main-unreleased', 'fixed-on-main-unreleased')
+        $entries.FirstSeen | Should -Be @($firstSeen, $firstSeen)
+    }
+
+    It 'still closes with no tag when the open issue lists no release finding' {
+        $open = New-IssueBody -Main @(New-Finding 'P')
         $r = Invoke-Issue '-MainFindings', $none, '-ExistingIssueBody', $open
-        $r.ExitCode | Should -Be 0
-        $r.Text | Should -Match 'Action: none'
+        $r.Text | Should -Match 'Action: close'
+        $r.Text | Should -Not -Match 'last known state'
     }
 
     It 'comments only about new findings and keeps the first-seen date of old ones' {
