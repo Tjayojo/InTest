@@ -13,7 +13,8 @@ and report what you did. The design is
 `docs/superpowers/specs/2026-12-31-maintenance-routine-design.md`.
 
 Measured end to end on 2027-01-01 (weekly mode, a real pull request). CONTRIBUTING.md's "What has
-been proven" says what is and is not proven.
+been proven" says what is and is not proven. A scheduled start was measured the same day as far as
+"nothing due"; the workflow launch has not been measured with nobody present.
 
 ## Rules
 
