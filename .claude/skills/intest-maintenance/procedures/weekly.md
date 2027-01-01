@@ -22,8 +22,8 @@ out-of-policy fix or a suppression in this branch.
    has a fix within policy (a stable patch or minor that resolves it, not held by `holds.json`), and
    nothing your change introduced; the five fast suites pass (all but `InTest.Golden.Tests`, per CLAUDE.md's
    "Commands"). What you cannot make pass, report; do not work around it.
-5. After the build, check that no committed `samples/*.json` changed. Revert a bump that changes one
-   and say so.
+5. After the build, check that no committed `samples/*.json` changed in content (a line-ending rewrite
+   is not one; your standing rules say how to tell). Revert a bump that changes one and say so.
 6. Add a `CHANGELOG.md` entry under `Unreleased` when a shipped package's dependency floor moves.
 7. Commit (`chore: weekly dependency updates`), then report. The report becomes the pull request
    body, so besides what changed, what you ran and what you did not (the Golden suite is left to CI),
