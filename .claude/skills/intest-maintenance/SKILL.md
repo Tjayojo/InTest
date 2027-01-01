@@ -230,11 +230,13 @@ push is rejected, do not force it, and say so in the comment. Then, with or with
 ### 9. Clean up
 
 First `git -C <path> status --porcelain`. If it lists only modified tracked files (no untracked
-file) and `git -C <path> diff --ignore-cr-at-eol --name-only` prints no file name, the changes are
+file) and `git -C <path> diff HEAD --ignore-cr-at-eol --name-only` (`HEAD`, so that staged changes
+are compared too) prints no file name, the changes are
 line endings only: `git -C <path> restore .`, then remove. In every other case restore nothing.
 The reason: a build regenerates `samples/*.json` with other line endings. On the second real run
 (2027-01-01) that made `git worktree remove` refuse; measured by hand on that worktree afterwards,
-the diff above printed no file, and after `restore .` the removal succeeded.
+`git diff --ignore-cr-at-eol --name-only` printed no file, and after `restore .` the removal
+succeeded.
 
 Then `git worktree remove <path>`, without `--force`. If it refuses, leave the worktree and say where
 it is.

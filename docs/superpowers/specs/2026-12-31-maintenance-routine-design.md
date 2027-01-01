@@ -182,8 +182,9 @@ When it acts, it produces **one consolidated PR**, never several:
 4. Verify: forced restore, build with no warnings, no vulnerable or deprecated package left that has
    a fix within policy and none newly introduced, the five fast suites. The Golden suite is left to
    CI on the PR.
-5. Check that committed fixtures did not drift (`samples/*.json`); revert a bump that changes one
-   and say so.
+5. Check that committed fixtures did not drift (`samples/*.json`); revert a bump that changes one's
+   content (a line-ending rewrite does not count; `.claude/agents/intest-maintainer.md` says how to
+   tell) and say so.
 6. Add a changelog entry when a shipped package's dependency floor moves.
 7. Open the PR from the repository's template, with what was run and what was not.
 

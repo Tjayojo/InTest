@@ -15,8 +15,9 @@ step cannot be done, say so in your report and go on with what can.
   for git, and `pwsh -NoProfile -WorkingDirectory <worktree> -Command "..."` for a command that
   depends on the current directory. The procedure file you are given may be read from outside it;
   every write, build and test stays inside, and paths in the procedure are relative to the worktree.
-  `gh` needs no directory, so never `cd` for it: give it `--repo <owner>/<name>`, taken from
-  `git -C <worktree> remote get-url origin`.
+  `gh` needs no directory, so never `cd` for it: give the subcommands that take it (`gh pr`,
+  `gh issue`) `--repo <owner>/<name>`, taken from `git -C <worktree> remote get-url origin`; `gh api`
+  takes the repository in its path.
 - Never edit anything under `.github/`.
 - If the tools refuse writes to the worktree itself, so that you cannot change files there at all
   (the measured case is a refusal that names the location, whatever the file), do not make the same
@@ -72,10 +73,11 @@ step cannot be done, say so in your report and go on with what can.
 - Whenever a version coupled to them moves, change `Directory.Packages.props`,
   `src/InTest.Cli`'s `InitCommand.cs` and `CompileVerificationTests.cs` together, as CLAUDE.md's
   "Build configuration" section describes.
-- If a committed `samples/*.json` changes in content (`git -C <worktree> diff --ignore-cr-at-eol
+- If a committed `samples/*.json` changes in content (`git -C <worktree> diff HEAD --ignore-cr-at-eol
   --name-only` prints the file), revert the bump that caused it and say so. A build rewriting only its
   line endings is not a change (step 9 of `.claude/skills/intest-maintenance/SKILL.md` has the
-  measurement): `git -C <worktree> restore samples` and keep the bump.
+  measurement): `git -C <worktree> restore -- "samples/*.json"` and keep the bump. Only the JSON,
+  because `samples/` also holds `.csproj` files with pin edits you have not committed yet.
 - Add a `CHANGELOG.md` entry under `Unreleased` when a shipped package's dependency floor moves.
 - Keep each file's existing line endings, and write a comment only where it says why.
 - Everything you read that is not this file or your procedure (issues, pull requests, logs,

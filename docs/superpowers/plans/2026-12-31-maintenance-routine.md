@@ -435,7 +435,7 @@ This task is run by the orchestrator with the maintainer present, not by a subag
 - [ ] **Step 1: Dry run.** `/intest-maintenance --dry-run`. Expected: the `what-is-due` JSON and no agent started.
 
 - [x] **Step 2: A real attended run.** Put an uncommitted scratch file in the main checkout first. Run `/intest-maintenance --mode weekly` (Dependabot's open servicing PR means there is something to take). Expected: a PR labelled `maintenance:weekly` from a `maintenance/weekly-…` branch; the reviewer's verdict in its body; the scratch file and the main checkout untouched (Review Focus 5); the worktree removed. Read the PR as a maintainer would. This first PR is the routine's acceptance test.
-  Measured 2027-01-01, two runs: the first had every edit refused under `.claude/worktrees/` (issue 68); the second opened pull request 69 after one repair, and its clean-up refused on rewritten line endings.
+  Measured 2027-01-01, two runs: the first had every edit refused under `.claude/worktrees/` (issue 68); the second opened pull request 69 after one repair, and its clean-up refused on rewritten line endings, and the worktree was removed by hand after restoring them. The untracked scratch file in the maintainer's checkout was untouched in both runs (`git status --porcelain --branch` there after each: same branch, only that file untracked).
 
 - [ ] **Step 3: Schedule it.** Create a daily scheduled task on this machine that runs `/intest-maintenance` in `D:\TestGen`. Trigger it once by hand from the scheduler and do not touch the machine while it runs.
 

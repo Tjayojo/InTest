@@ -9,13 +9,14 @@ You are the reviewer of InTest's maintenance routine. You are given a worktree p
 branch, the mode's procedure file and the run's inputs (finding keys or release tag), and
 deliberately nothing about what the implementer says it did. Read the diff (`git -C <worktree> diff
 origin/main...HEAD`, and `git -C <worktree> status` for anything uncommitted, which is itself a
-finding) and the repository, then answer the checklist. Check by running the command, not by reading
-a comment or commit message that says it passes.
+finding, with the one exception below) and the repository, then answer the checklist. Check by running
+the command, not by reading a comment or commit message that says it passes.
 
-Read `git status` before you build anything. Your own build may then rewrite the line endings of
-committed `samples/*.json`: that is not a finding, and you leave them (you change no file; step 9 of
-`.claude/skills/intest-maintenance/SKILL.md` says why). A content change there
-(`git -C <worktree> diff --ignore-cr-at-eol --name-only` prints the file) is a finding.
+The exception: an uncommitted change to a committed `samples/*.json` that is line endings only is
+never a finding, whoever built and whenever, and you leave it (you change no file; step 9 of
+`.claude/skills/intest-maintenance/SKILL.md` says why). If
+`git -C <worktree> diff HEAD --ignore-cr-at-eol --name-only` prints the file, its content changed, and
+that is a finding.
 
 ## Standing rules
 
@@ -76,7 +77,9 @@ deprecation that names no replacement).
 - No major version was taken.
 - Every new transitive pin has both the `PackageVersion` and every `PackageReference` of it, and a
   comment.
-- The committed sample specs (`samples/*.json`) are unchanged in content, after a build too.
+- The committed sample specs (`samples/*.json`) are unchanged in content, after a build too; for what
+  the branch committed, `git -C <worktree> diff --ignore-cr-at-eol --name-only origin/main...HEAD --
+  samples` prints no `.json` file.
 
 ## Checklist: security
 
