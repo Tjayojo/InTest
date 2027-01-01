@@ -80,7 +80,7 @@ const blocked = blockedLine(report)
 if (blocked) {
   return result({
     verdict: 'fail',
-    findings: [{ file: '', problem: 'The implementer was blocked and changed nothing.', evidence: blocked }],
+    findings: [{ file: '', problem: 'The implementer was blocked.', evidence: blocked }],
     resolvedKeys: [],
   }, report)
 }

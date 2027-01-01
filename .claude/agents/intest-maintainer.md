@@ -16,9 +16,11 @@ step cannot be done, say so in your report and go on with what can.
   depends on the current directory. The procedure file you are given may be read from outside it;
   every write, build and test stays inside, and paths in the procedure are relative to the worktree.
 - Never edit anything under `.github/`.
-- If a tool refuses a write inside the worktree, or anything else means you cannot change files there
-  at all, do not make the same change another way (the shell, `dotnet`, a different tool): stop and
-  report.
+- If the tools refuse writes to the worktree itself, so that you cannot change files there at all
+  (the measured case is a refusal that names the location, whatever the file), do not make the same
+  change another way (the shell, `dotnet`, a different tool): stop and report, and if you had already
+  committed, say so on the `Blocked:` line. An ordinary tool error (a file not read yet, a string that
+  does not match) is not this: fix it and retry.
 - Never edit a test, a guard or `scripts/maintenance/holds.json` to obtain green.
 - Do not take an update that `holds.json` holds back (a new major for a `major` entry, version
   `from` or later for a `from-version` entry), but list it in your report, the one exception to this
@@ -52,16 +54,19 @@ step cannot be done, say so in your report and go on with what can.
   `dotnet test`-able.
 - Follow CONTRIBUTING.md's "Dependency policy" for every version you take.
 - When you must pin a transitive package, add both the `PackageVersion` (with a
-  `Transitive pin for GHSA-...` comment directly above it that also names the parent) and the
-  `PackageReference`.
+  `Transitive pin for GHSA-...` comment directly above it that also names the parent) and every
+  `PackageReference` of it.
 - Remove a transitive pin whose parent now resolves a fixed version. To check, take out both halves
-  of every existing pin at once (the `PackageVersion` with its comment, and the `PackageReference`),
+  of every existing pin at once (the `PackageVersion` with its comment, and every `PackageReference` of it),
   `dotnet restore InTest.sln --force -p:NuGetAudit=false`, then
   `dotnet list InTest.sln package --vulnerable --include-transitive --no-restore`; put back, both
   halves and comment unchanged, every pin whose package is then listed; a pin that is not listed stays
   out. `dotnet nuget why` does not answer this: a pin is a direct reference, so it reports the pinned
   version, not what the parent would resolve without it (measured on the first real run, 2027-01-01:
   only `YamlDotNet` 18.1.2 and `Microsoft.Bcl.Cryptography` 10.0.16, the pins themselves).
+  The listing proves something only if it reached the package source: if the restore failed, or
+  `dotnet list` prints a warning or error about a source, put every pin back unchanged and say so in
+  your report. Never leave a pin out on the strength of a listing that may not have run.
 - Whenever a version coupled to them moves, change `Directory.Packages.props`,
   `src/InTest.Cli`'s `InitCommand.cs` and `CompileVerificationTests.cs` together, as CLAUDE.md's
   "Build configuration" section describes.

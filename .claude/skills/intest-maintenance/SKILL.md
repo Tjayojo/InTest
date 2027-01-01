@@ -217,8 +217,8 @@ push is rejected, do not force it, and say so in the comment. Then, with or with
 `git worktree remove <path>`, without `--force`. If it refuses, leave the worktree and say where it
 is.
 
-Only if the worktree was removed, in every mode but repair, and when step 6 created `<branch>` in
-this run: `git rev-parse origin/main`, then `git update-ref -d refs/heads/<branch> <that commit>`,
+Only if the worktree was removed, in every mode but repair, when step 6 created `<branch>` in this
+run and step 8's `git log --oneline origin/main..HEAD` printed no commit: `git rev-parse origin/main`, then `git update-ref -d refs/heads/<branch> <that commit>`,
 which deletes the branch only if it still points at that commit, so a branch with any commit is never
 deleted. An empty one left behind would stop a rerun the same day at step 6. If it refuses, leave the
 branch and report it.
