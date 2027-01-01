@@ -507,9 +507,10 @@ to the routine, start a new session: an open one may not see new skill or agent 
 
 #### What has been proven
 
-Two runs did work, both in weekly mode on 2027-01-01 (UTC), each in a fresh session the maintainer
-started; one scheduled run found nothing due. In both weekly runs, the command loaded by name, the
-workflow `intest-maintenance-run` launched by name and the agents were found.
+Two runs had work to do, both in weekly mode on 2027-01-01 (UTC), each in a fresh session the
+maintainer started; one scheduled run the same day found nothing due. In both weekly runs, the
+command loaded by name, the workflow `intest-maintenance-run` launched by name and the agents were
+found.
 
 - **First run:** every edit was refused, because the worktree was then under `.claude/worktrees/`.
   The verdict was `fail`, no pull request was opened, issue 68 (`maintenance:needs-you`) was, and the
@@ -526,11 +527,12 @@ workflow `intest-maintenance-run` launched by name and the agents were found.
   command, started once from the scheduler ("run now") with nothing typed into the run. It loaded the
   command through the Skill tool. It did steps 1, 2, 3, 5 and 9: fetch, the identity check, a
   worktree under `.worktrees/`, and `what-is-due.ps1`, which printed no mode; the run said "nothing
-  due" and then cleaned up. It started no agent and did not launch the workflow, because nothing was due. Its
-  transcript shows no refused tool call and no stop for an approval; the maintainer was at the
-  machine, so the transcript alone cannot exclude a prompt answered by hand. It took under two
+  due" and then cleaned up. It started no agent and did not launch the workflow, because nothing was
+  due. Its transcript shows no refused tool call and no stop for an approval; the maintainer was at
+  the machine, so the transcript alone cannot exclude a prompt answered by hand. It took under two
   minutes. Checked from outside afterwards: the worktree was gone (`git worktree list`), no branch
-  was created, and no issue or pull request was opened. No allow rule was added to any settings file.
+  was created, and no issue or pull request was opened. No allow rule was added to any settings
+  file.
 
 **Not proven:**
 
@@ -539,7 +541,8 @@ workflow `intest-maintenance-run` launched by name and the agents were found.
 - a draft pull request on a `fail` verdict;
 - the `.github/` stop;
 - a scheduled run with something due and nobody present, which is what would exercise launching the
-  workflow, the two agents' edits, the push and `gh pr create` unattended;
+  workflow, the two agents' edits, the push and `gh pr create` unattended (the fallback in
+  `SKILL.md` stays a fallback, not the default);
 - the Write tool inside `.worktrees/` from an agent;
 - the line-endings clean-up inside the routine itself (measured by hand only);
 - the blocked-run short-circuit and the empty-branch delete (no run has exercised either).
