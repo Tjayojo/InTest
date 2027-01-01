@@ -2,8 +2,8 @@
 
 **Status:** approved; implemented by `docs/superpowers/plans/2026-12-31-maintenance-routine.md`.
 Phase 1 (detection and reporting) and Phase 2 (the scheduled routine) are implemented. Still
-unproven: a run that opens a pull request, the workflow launching, and an unattended scheduled run
-(`CONTRIBUTING.md`'s "Maintenance" holds the current state).
+unproven: a scheduled run with work to do and nobody present (the workflow launch, the agents, the
+push and the pull request) (`CONTRIBUTING.md`'s "Maintenance" holds the current state).
 
 ## Intent
 
