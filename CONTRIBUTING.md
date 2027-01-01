@@ -477,15 +477,19 @@ In a Claude Code session in the repository:
 `nuget-release` environment (repository Settings, Environments), so that a tag push waits for an
 approval before anything is published. Measured 2027-01-01 with
 `gh api repos/<owner>/<repo>/environments/nuget-release`: `protection_rules` was empty.
+The owner added the reviewer the same day, and the same call read back one `required_reviewers` rule
+naming the owner, with `prevent_self_review` false.
 `release.yml` publishes on a version tag push, and the routine's login can push tags. Every ban in
 the routine's files is prompt text; this environment rule is the control that does not depend on the
 routine behaving.
 
 Then, to schedule it, create a daily scheduled task in the Claude desktop app that runs
-`/intest-maintenance` in the repository's folder. That is the intended scheduler; an unattended run
-through it is in the "not proven" list below. It runs only while your machine is on; it decides
-from the state it finds, so a missed day costs a day. To stop it, disable or delete that task. The
-daily audit runs in GitHub Actions and carries on regardless.
+`/intest-maintenance` in the repository's folder. That is the intended scheduler; a scheduled run has
+been measured up to "nothing due" (see "What has been proven"), and one with work to do has not. The
+task's runs start in the default permission mode of your Claude Code settings, and the command is
+started through the Skill tool, so do not set `disable-model-invocation` on it. The task runs only
+while your machine is on; it decides from the state it finds, so a missed day costs a day. To stop
+it, disable or delete that task. The daily audit runs in GitHub Actions and carries on regardless.
 
 Keep the checkout it runs in on an up-to-date `main` (see "Known limits"), and after pulling a change
 to the routine, start a new session: an open one may not see new skill or agent files.
@@ -503,9 +507,10 @@ to the routine, start a new session: an open one may not see new skill or agent 
 
 #### What has been proven
 
-Two real runs in weekly mode, both on 2027-01-01 (UTC), each in a fresh session the maintainer
-started. In both, the command loaded by name, the workflow `intest-maintenance-run` launched by name
-and the agents were found.
+Two runs had work to do, both in weekly mode on 2027-01-01 (UTC), each in a fresh session the
+maintainer started; one scheduled run the same day found nothing due. In both weekly runs, the
+command loaded by name, the workflow `intest-maintenance-run` launched by name and the agents were
+found.
 
 - **First run:** every edit was refused, because the worktree was then under `.claude/worktrees/`.
   The verdict was `fail`, no pull request was opened, issue 68 (`maintenance:needs-you`) was, and the
@@ -518,6 +523,16 @@ and the agents were found.
   build had rewritten the line endings of `samples/Catalog.Api/Catalog.Api.json` and
   `samples/Orders.Api/Orders.Api.json`, and `git worktree remove` refused. The command's step 9 now
   restores a change that is line endings only; that was measured by hand on the same worktree.
+- **Scheduled run:** 2027-01-01 (UTC), a daily task named `intest-maintenance` whose prompt names the
+  command, started once from the scheduler ("run now") with nothing typed into the run. It loaded the
+  command through the Skill tool. It did steps 1, 2, 3, 5 and 9: fetch, the identity check, a
+  worktree under `.worktrees/`, and `what-is-due.ps1`, which printed no mode; the run said "nothing
+  due" and then cleaned up. It started no agent and did not launch the workflow, because nothing was
+  due. Its transcript shows no refused tool call and no stop for an approval; the maintainer was at
+  the machine, so the transcript alone cannot exclude a prompt answered by hand. It took under two
+  minutes. Checked from outside afterwards: the worktree was gone (`git worktree list`), no branch
+  was created, and no issue or pull request was opened. No allow rule was added to any settings
+  file.
 
 **Not proven:**
 
@@ -525,7 +540,9 @@ and the agents were found.
 - a `maintenance:needs-you` issue for `security`;
 - a draft pull request on a `fail` verdict;
 - the `.github/` stop;
-- an unattended scheduled run, and whether it meets a permission prompt;
+- a scheduled run with something due and nobody present, which is what would exercise launching the
+  workflow, the two agents' edits, the push and `gh pr create` unattended (the fallback in
+  `SKILL.md` stays a fallback, not the default);
 - the Write tool inside `.worktrees/` from an agent;
 - the line-endings clean-up inside the routine itself (measured by hand only);
 - the blocked-run short-circuit and the empty-branch delete (no run has exercised either).

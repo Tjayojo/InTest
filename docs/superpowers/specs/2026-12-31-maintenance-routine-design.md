@@ -2,8 +2,8 @@
 
 **Status:** approved; implemented by `docs/superpowers/plans/2026-12-31-maintenance-routine.md`.
 Phase 1 (detection and reporting) and Phase 2 (the scheduled routine) are implemented. Still
-unproven: a run that opens a pull request, the workflow launching, and an unattended scheduled run
-(`CONTRIBUTING.md`'s "Maintenance" holds the current state).
+unproven: a scheduled run with work to do and nobody present (the workflow launch, the agents, the
+push and the pull request) (`CONTRIBUTING.md`'s "Maintenance" holds the current state).
 
 ## Intent
 
@@ -268,6 +268,13 @@ can launch a saved workflow unattended without stopping at a permission prompt. 
 entry point runs the same two agents in sequence itself. That keeps the independent review and
 loses only the guarantee that the order cannot be skipped. The builder establishes which by a real
 unattended run, not by reading documentation.
+
+**Measured 2027-01-01.** A daily scheduled task, started once from the scheduler with nothing typed,
+loaded the command through the Skill tool and ran as far as "nothing due", then cleaned up, with no
+refused tool call or stop for an approval in its transcript (the maintainer was at the machine, so
+that cannot exclude a prompt answered by hand). Nothing was due, so launching the workflow, the
+agents' edits, the push and `gh pr create` are still unproven with nobody present, and the fallback
+stays a fallback.
 
 The simpler alternative, one command with no separate agents, was rejected because it drops the
 independent review.
