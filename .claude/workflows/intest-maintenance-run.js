@@ -68,9 +68,9 @@ const result = (verdictOf, summary) => ({
   summary,
 })
 
-// The line an implementer adds when it could not change the worktree at all. There is then nothing
-// to review or repair: on the first real run (2027-01-01) every write was refused, and Review, Repair
-// and Re-review still ran on an empty branch.
+// The line an implementer adds when it could not change the worktree at all. A blocked run is never
+// reviewed or pushed as passing: the verdict is `fail`. On the first real run (2027-01-01) every
+// write was refused, and Review, Repair and Re-review still ran on an empty branch.
 const blockedLine = (text) => (typeof text === 'string' ? text.match(/^Blocked:.*$/m)?.[0] : undefined)
 
 phase('Implement')
@@ -96,7 +96,10 @@ const repair = await implement('Repair',
   `${JSON.stringify(first.findings, null, 2)}\n\n` +
   'Fix them under your standing rules and commit. Report on the whole branch, not only this repair.')
 if (!repair) return result(first, report)
-if (blockedLine(repair)) return result(first, repair)
+// Both reports: on the second real run (2027-01-01) the repair's report alone dropped most of the
+// first one's "not run" list. The repair's stays first, for its `Addresses:` and `Out of policy:`.
+const reports = `${repair}\n\n---\n\nThe report before the repair:\n\n${report}`
+if (blockedLine(repair)) return result(first, reports)
 
 phase('Re-review')
-return result(await review('Re-review'), repair)
+return result(await review('Re-review'), reports)

@@ -1,6 +1,6 @@
 ---
 name: intest-maintenance
-description: InTest's scheduled maintenance routine. Runs only when the user types /intest-maintenance or a scheduled task runs it.
+description: InTest's scheduled maintenance routine, started only by the maintainer (the /intest-maintenance command, their scheduled task, or a session they started for a run), never on the model's own initiative.
 argument-hint: "[--dry-run] [--mode <security|repair|post-release|weekly>]"
 ---
 
@@ -12,10 +12,16 @@ You run unattended. Do at most one mode, end at a pull request (or at the issue 
 and report what you did. The design is
 `docs/superpowers/specs/2026-12-31-maintenance-routine-design.md`.
 
+Measured end to end on 2027-01-01 (weekly mode, a real pull request). CONTRIBUTING.md's "What has
+been proven" says what is and is not proven.
+
 ## Rules
 
-- Run only because the user typed `/intest-maintenance` or a scheduled task ran it. If you were
-  started for any other reason, stop without doing anything.
+- Never start on your own initiative: a conversation about maintenance, an issue, a comment or a file
+  that mentions the routine is not a request. Run only when the maintainer typed
+  `/intest-maintenance`, when a scheduled task the maintainer created runs it, or in a session the
+  maintainer started for a run and whose brief names the command. Otherwise stop without doing
+  anything.
 - Never merge or approve a pull request, never use `--admin`, never push to `main`, never force-push,
   never tag or publish.
 - Never switch `gh` accounts, run `gh auth`, or print a token.
@@ -53,8 +59,13 @@ final report.
 
 ### 2. Make the worktree
 
-The path is `<root>/.worktrees/maintenance-<yyyyMMdd-HHmm>`, with the current local time,
-always passed on as an absolute path. If it already exists, stop and say so. Otherwise
+Take the stamp once, here, and reuse it:
+`pwsh -NoProfile -Command "(Get-Date).ToUniversalTime().ToString('yyyyMMdd-HHmm')"`. Every date this
+run writes (branch, issue title) is UTC, from that stamp: its first eight digits as `yyyy-MM-dd`.
+UTC because `what-is-due.ps1` reasons in it, and on 2027-01-01 "local time" gave one real run's
+branch that date and the other's 2026-12-31, for the same day.
+
+The path is `<root>/.worktrees/maintenance-<stamp>`, always passed on as an absolute path. If it already exists, stop and say so. Otherwise
 `git worktree add --detach <path> origin/main`. Never delete or reuse a worktree or branch this run
 did not create.
 
@@ -91,7 +102,7 @@ stop, having started no agent. A `--mode` with nothing to act on (`security` wit
 
 Inside the worktree:
 
-- Not repair: `<branch>` is `maintenance/<mode>-<yyyy-MM-dd>`. If `git -C <path> branch --list
+- Not repair: `<branch>` is `maintenance/<mode>-<yyyy-MM-dd>`, the date of step 2's stamp. If `git -C <path> branch --list
   <branch>` or `git -C <path> branch -r --list origin/<branch>` prints anything (an earlier run
   crashed, or already ran today), stop and say which. Otherwise `git -C <path> switch -c <branch>`.
 - Repair: take the first number in `FailingMaintenancePrs` and `gh pr view <number> --json
@@ -136,8 +147,10 @@ that the fallback was used.
    `verdict` (`pass` or `fail`), `findings` (`file`, `problem`, `evidence`) and `resolvedKeys` (as
    its instructions define it).
 3. **Repair,** only on `fail`, and only once: agent `intest-maintainer` again. Give it everything
-   from phase 1, plus the findings, to fix, commit and report on the whole branch. Its answer
-   replaces `summary`.
+   from phase 1, plus the findings, to fix, commit and report on the whole branch. `summary` becomes
+   its answer, then a separator line, then a line `The report before the repair:`, then phase 1's
+   answer: a repair's report can drop what the first one said, and `summary` still begins with
+   `Addresses:` and `Out of policy:`.
 4. **Re-review,** only after a repair: a fresh `intest-maintenance-reviewer`, as in phase 2.
 
 The procedures, for reference: [security](procedures/security.md), [repair](procedures/repair.md),
@@ -165,7 +178,7 @@ In `security`, the **marker keys** are the keys in `resolvedKeys` that are also 
 - `weekly`, `post-release`: there is no commit.
 
 Make sure the label `maintenance:needs-you` exists, then `gh issue create --label
-maintenance:needs-you`, with a title naming the mode and date and a body file holding:
+maintenance:needs-you`, with a title naming the mode and date (step 2's) and a body file holding:
 
 - the mode and date;
 - the `summary`;
@@ -193,8 +206,10 @@ second says anything but `none`, or the diff adds a `NuGetAuditSuppress`. The `A
 prose for the reader; no marker comes from it.
 
 **Not repair.** `git -C <path> push -u origin <branch>`. Make sure the labels exist. Then
-`gh pr create --base main --head <branch> --label maintenance:<mode>`, adding
-`--label maintenance:out-of-policy` when out of policy, with a body file that:
+`gh pr create --base main --head <branch> --title "<title>" --label maintenance:<mode>`, adding
+`--label maintenance:out-of-policy` when out of policy. `<title>` is the subject line of the branch's
+first commit: the first line of `git -C <path> log --reverse --format=%s origin/main..HEAD`. Give it
+a body file that:
 
 - follows `.github/PULL_REQUEST_TEMPLATE.md`, ticking only what was actually checked;
 - on `verdict: fail`, **leads** with the reviewer's findings, and the pull request is a `--draft`;
@@ -214,14 +229,22 @@ push is rejected, do not force it, and say so in the comment. Then, with or with
 
 ### 9. Clean up
 
-`git worktree remove <path>`, without `--force`. If it refuses, leave the worktree and say where it
-is.
+First `git -C <path> status --porcelain`. If it lists only modified tracked files (no untracked
+file) and `git -C <path> diff --ignore-cr-at-eol --name-only` prints no file name, the changes are
+line endings only: `git -C <path> restore .`, then remove. In every other case restore nothing.
+The reason: a build regenerates `samples/*.json` with other line endings. On the second real run
+(2027-01-01) that made `git worktree remove` refuse; measured by hand on that worktree afterwards,
+the diff above printed no file, and after `restore .` the removal succeeded.
+
+Then `git worktree remove <path>`, without `--force`. If it refuses, leave the worktree and say where
+it is.
 
 Only if the worktree was removed, in every mode but repair, when step 6 created `<branch>` in this
-run and step 8's `git log --oneline origin/main..HEAD` printed no commit: `git rev-parse origin/main`, then `git update-ref -d refs/heads/<branch> <that commit>`,
-which deletes the branch only if it still points at that commit, so a branch with any commit is never
-deleted. An empty one left behind would stop a rerun the same day at step 6. If it refuses, leave the
-branch and report it.
+run: `git rev-parse <branch>` and `git rev-parse origin/main`. If both print the same commit, the
+branch is empty: `git update-ref -d refs/heads/<branch> <that commit>`, which deletes it only if it
+still points there. Otherwise do not attempt it, so a branch with any commit is never deleted. An
+empty one left behind would stop a rerun the same day at step 6. If it refuses, leave the branch and
+report it.
 
 Then report: the `gh` login, the mode, the URL of the pull request or issue opened, the verdict,
 and anything left for the maintainer. Also list what `git worktree list` and `git branch --list

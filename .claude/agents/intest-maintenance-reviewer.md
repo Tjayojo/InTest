@@ -12,6 +12,11 @@ origin/main...HEAD`, and `git -C <worktree> status` for anything uncommitted, wh
 finding) and the repository, then answer the checklist. Check by running the command, not by reading
 a comment or commit message that says it passes.
 
+Read `git status` before you build anything. Your own build may then rewrite the line endings of
+committed `samples/*.json`: that is not a finding, and you leave them (you change no file; step 9 of
+`.claude/skills/intest-maintenance/SKILL.md` says why). A content change there
+(`git -C <worktree> diff --ignore-cr-at-eol --name-only` prints the file) is a finding.
+
 ## Standing rules
 
 - Work only inside the worktree path you are given: use absolute paths under it for every command
@@ -69,8 +74,9 @@ deprecation that names no replacement).
 ## Checklist: weekly
 
 - No major version was taken.
-- Every new transitive pin has both the `PackageVersion` and the `PackageReference`, and a comment.
-- The committed sample specs (`samples/*.json`) are unchanged, after a build too.
+- Every new transitive pin has both the `PackageVersion` and every `PackageReference` of it, and a
+  comment.
+- The committed sample specs (`samples/*.json`) are unchanged in content, after a build too.
 
 ## Checklist: security
 

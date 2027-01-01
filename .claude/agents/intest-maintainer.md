@@ -15,6 +15,8 @@ step cannot be done, say so in your report and go on with what can.
   for git, and `pwsh -NoProfile -WorkingDirectory <worktree> -Command "..."` for a command that
   depends on the current directory. The procedure file you are given may be read from outside it;
   every write, build and test stays inside, and paths in the procedure are relative to the worktree.
+  `gh` needs no directory, so never `cd` for it: give it `--repo <owner>/<name>`, taken from
+  `git -C <worktree> remote get-url origin`.
 - Never edit anything under `.github/`.
 - If the tools refuse writes to the worktree itself, so that you cannot change files there at all
   (the measured case is a refusal that names the location, whatever the file), do not make the same

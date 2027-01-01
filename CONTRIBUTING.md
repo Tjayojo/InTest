@@ -432,7 +432,8 @@ A run, in order:
    `post-release` run with no commit, opens a `maintenance:needs-you` issue instead (see "Labels").
    If anything under `.github/` changed, nothing is pushed, and any mode but `repair` opens that
    issue too.
-9. Removes the worktree, without `--force`; if git refuses, it says where the worktree is.
+9. Removes the worktree, without `--force`, after restoring changes that are line endings only (the
+   command's step 9 says why); if git refuses, it says where the worktree is.
    Otherwise it also deletes the branch it created if that has no commit. Its report lists other
    worktrees and `maintenance/*` branches it finds.
 
@@ -482,7 +483,7 @@ routine behaving.
 
 Then, to schedule it, create a daily scheduled task in the Claude desktop app that runs
 `/intest-maintenance` in the repository's folder. That is the intended scheduler; an unattended run
-through it is in the "not yet measured" list below. It runs only while your machine is on; it decides
+through it is in the "not proven" list below. It runs only while your machine is on; it decides
 from the state it finds, so a missed day costs a day. To stop it, disable or delete that task. The
 daily audit runs in GitHub Actions and carries on regardless.
 
@@ -502,13 +503,32 @@ to the routine, start a new session: an open one may not see new skill or agent 
 
 #### What has been proven
 
-Measured 2027-01-01, by following the command's steps by hand with `--dry-run`:
-`what-is-due.ps1 -TreeRoot <worktree>` printed `Modes: ["weekly"]`, `AuditStale: false` and
-`LatestReleaseTag: "1.0.0"`; no agent started; and `git worktree remove` (no `--force`) succeeded
-after the script's restore. A session already open when the skill and agent files were created could
-not see them (`Unknown skill: intest-maintenance`; `Agent type 'intest-maintainer' not found`).
-**Not yet measured:** a real run that opens a pull request, the workflow launching at all, and an
-unattended scheduled run without a permission prompt.
+Two real runs in weekly mode, both on 2027-01-01 (UTC), each in a fresh session the maintainer
+started. In both, the command loaded by name, the workflow `intest-maintenance-run` launched by name
+and the agents were found.
+
+- **First run:** every edit was refused, because the worktree was then under `.claude/worktrees/`.
+  The verdict was `fail`, no pull request was opened, issue 68 (`maintenance:needs-you`) was, and the
+  worktree was removed. Fixed by moving the worktree to `.worktrees/`.
+- **Second run:** no fallback and no permission denial. Implement, then a review that failed
+  (`THIRD-PARTY-NOTICES.md` still named the old version), a repair, and a re-review that passed. The
+  agents' Edit calls inside `.worktrees/` worked. It pushed `maintenance/weekly-2026-12-31` and opened
+  pull request 69, labelled `maintenance:weekly`, not a draft, two files changed, no local path in its
+  body or commit messages. The workflow took about 12.5 minutes. Clean-up failed: the re-review's
+  build had rewritten the line endings of `samples/Catalog.Api/Catalog.Api.json` and
+  `samples/Orders.Api/Orders.Api.json`, and `git worktree remove` refused. The command's step 9 now
+  restores a change that is line endings only; that was measured by hand on the same worktree.
+
+**Not proven:**
+
+- the `security`, `post-release` and `repair` modes;
+- a `maintenance:needs-you` issue for `security`;
+- a draft pull request on a `fail` verdict;
+- the `.github/` stop;
+- an unattended scheduled run, and whether it meets a permission prompt;
+- the Write tool inside `.worktrees/` from an agent;
+- the line-endings clean-up inside the routine itself (measured by hand only);
+- the blocked-run short-circuit and the empty-branch delete (no run has exercised either).
 
 ### When the audit issue opens
 
@@ -580,6 +600,11 @@ step loudly if they do not. They have been run locally on Pester 5.9.2 and 6.3.0
 - The routine takes its own files (the skill, procedures, agents, workflow and scripts) from the
   checkout the command runs in, not from the worktree. A checkout left on an old branch runs an old
   routine, and an uncommitted local edit to one of those files runs unattended.
+- The routine does not check the licence of a version it takes: the pull request leaves that template
+  box open and says so, and you check it (the second real run did exactly this).
+- A run started from a session of the desktop app cannot write under `.claude/worktrees/`, which is
+  why the routine's worktree is under `.worktrees/` (step 2 of
+  `.claude/skills/intest-maintenance/SKILL.md`).
 - A declined (closed, unmerged) security pull request is not reopened. That is by design: closing it
   is your answer to that finding. A declined post-release pull request **is** proposed again by the
   next run, because nothing marks it as declined.
