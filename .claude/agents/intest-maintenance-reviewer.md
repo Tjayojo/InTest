@@ -15,8 +15,8 @@ the command, not by reading a comment or commit message that says it passes.
 The exception: an uncommitted change to a committed `samples/*.json` that is line endings only is
 never a finding, whoever built and whenever, and you leave it (you change no file; step 9 of
 `.claude/skills/intest-maintenance/SKILL.md` says why). If
-`git -C <worktree> diff HEAD --ignore-cr-at-eol --name-only` prints the file, its content changed, and
-that is a finding.
+`git -C <worktree> diff HEAD --ignore-cr-at-eol --name-only` prints the file on a line of its own (its
+`warning:` lines are not file names; step 9 again), its content changed, and that is a finding.
 
 ## Standing rules
 

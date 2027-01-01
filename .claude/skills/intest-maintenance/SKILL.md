@@ -236,7 +236,12 @@ line endings only: `git -C <path> restore .`, then remove. In every other case r
 The reason: a build regenerates `samples/*.json` with other line endings. On the second real run
 (2027-01-01) that made `git worktree remove` refuse; measured by hand on that worktree afterwards,
 `git diff --ignore-cr-at-eol --name-only` printed no file, and after `restore .` the removal
-succeeded.
+succeeded. The `diff HEAD` form was measured the same day in a worktree of this repository: it
+printed no file for a line-ending-only rewrite, and did print both an unstaged and a staged content
+change.
+
+Reading what it prints: a changed file is a path on a line of its own. Git's `warning:` lines about
+line endings (`LF will be replaced by CRLF`, on standard error) are not file names and do not count.
 
 Then `git worktree remove <path>`, without `--force`. If it refuses, leave the worktree and say where
 it is.

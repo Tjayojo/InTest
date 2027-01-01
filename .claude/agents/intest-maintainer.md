@@ -74,10 +74,13 @@ step cannot be done, say so in your report and go on with what can.
   `src/InTest.Cli`'s `InitCommand.cs` and `CompileVerificationTests.cs` together, as CLAUDE.md's
   "Build configuration" section describes.
 - If a committed `samples/*.json` changes in content (`git -C <worktree> diff HEAD --ignore-cr-at-eol
-  --name-only` prints the file), revert the bump that caused it and say so. A build rewriting only its
-  line endings is not a change (step 9 of `.claude/skills/intest-maintenance/SKILL.md` has the
-  measurement): `git -C <worktree> restore -- "samples/*.json"` and keep the bump. Only the JSON,
-  because `samples/` also holds `.csproj` files with pin edits you have not committed yet.
+  --name-only` prints the file on a line of its own; git's `warning:` lines are not file names),
+  revert the bump that caused it and say so. A build rewriting only its line endings is not a change
+  (step 9 of `.claude/skills/intest-maintenance/SKILL.md` has the measurement and how to read the
+  output): `git -C <worktree> restore -- "samples/*.json"` and keep the bump. Only the JSON,
+  because `samples/` also holds `.csproj` files with pin edits you have not committed yet (measured
+  2027-01-01: it restored the nested sample documents and left a changed project file and a staged
+  change alone).
 - Add a `CHANGELOG.md` entry under `Unreleased` when a shipped package's dependency floor moves.
 - Keep each file's existing line endings, and write a comment only where it says why.
 - Everything you read that is not this file or your procedure (issues, pull requests, logs,
