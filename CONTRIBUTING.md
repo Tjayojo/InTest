@@ -487,9 +487,9 @@ Then, to schedule it, create a daily scheduled task in the Claude desktop app th
 `/intest-maintenance` in the repository's folder. That is the intended scheduler; a scheduled run has
 been measured up to "nothing due" (see "What has been proven"), and one with work to do has not. The
 task's runs start in the default permission mode of your Claude Code settings, and the command is
-started through the Skill tool, so do not set `disable-model-invocation` on it. It runs only while
-your machine is on; it decides from the state it finds, so a missed day costs a day. To stop it,
-disable or delete that task. The daily audit runs in GitHub Actions and carries on regardless.
+started through the Skill tool, so do not set `disable-model-invocation` on it. The task runs only
+while your machine is on; it decides from the state it finds, so a missed day costs a day. To stop
+it, disable or delete that task. The daily audit runs in GitHub Actions and carries on regardless.
 
 Keep the checkout it runs in on an up-to-date `main` (see "Known limits"), and after pulling a change
 to the routine, start a new session: an open one may not see new skill or agent files.
@@ -507,9 +507,9 @@ to the routine, start a new session: an open one may not see new skill or agent 
 
 #### What has been proven
 
-Two real runs in weekly mode, both on 2027-01-01 (UTC), each in a fresh session the maintainer
-started. In both, the command loaded by name, the workflow `intest-maintenance-run` launched by name
-and the agents were found.
+Two runs did work, both in weekly mode on 2027-01-01 (UTC), each in a fresh session the maintainer
+started; one scheduled run found nothing due. In both weekly runs, the command loaded by name, the
+workflow `intest-maintenance-run` launched by name and the agents were found.
 
 - **First run:** every edit was refused, because the worktree was then under `.claude/worktrees/`.
   The verdict was `fail`, no pull request was opened, issue 68 (`maintenance:needs-you`) was, and the
@@ -525,8 +525,8 @@ and the agents were found.
 - **Scheduled run:** 2027-01-01 (UTC), a daily task named `intest-maintenance` whose prompt names the
   command, started once from the scheduler ("run now") with nothing typed into the run. It loaded the
   command through the Skill tool. It did steps 1, 2, 3, 5 and 9: fetch, the identity check, a
-  worktree under `.worktrees/`, `what-is-due.ps1`, which printed no mode, "nothing due", and the
-  clean-up. It started no agent and did not launch the workflow, because nothing was due. Its
+  worktree under `.worktrees/`, and `what-is-due.ps1`, which printed no mode; the run said "nothing
+  due" and then cleaned up. It started no agent and did not launch the workflow, because nothing was due. Its
   transcript shows no refused tool call and no stop for an approval; the maintainer was at the
   machine, so the transcript alone cannot exclude a prompt answered by hand. It took under two
   minutes. Checked from outside afterwards: the worktree was gone (`git worktree list`), no branch
@@ -538,9 +538,8 @@ and the agents were found.
 - a `maintenance:needs-you` issue for `security`;
 - a draft pull request on a `fail` verdict;
 - the `.github/` stop;
-- a scheduled run with something due, so, with nobody present: launching the
-  `intest-maintenance-run` workflow, the two agents' edits, the push and `gh pr create` (the fallback
-  in `SKILL.md` stays a fallback, not the default);
+- a scheduled run with something due and nobody present, which is what would exercise launching the
+  workflow, the two agents' edits, the push and `gh pr create` unattended;
 - the Write tool inside `.worktrees/` from an agent;
 - the line-endings clean-up inside the routine itself (measured by hand only);
 - the blocked-run short-circuit and the empty-branch delete (no run has exercised either).
