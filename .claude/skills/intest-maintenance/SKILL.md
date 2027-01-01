@@ -53,10 +53,15 @@ final report.
 
 ### 2. Make the worktree
 
-The path is `<root>/.claude/worktrees/maintenance-<yyyyMMdd-HHmm>`, with the current local time,
+The path is `<root>/.worktrees/maintenance-<yyyyMMdd-HHmm>`, with the current local time,
 always passed on as an absolute path. If it already exists, stop and say so. Otherwise
 `git worktree add --detach <path> origin/main`. Never delete or reuse a worktree or branch this run
 did not create.
+
+It is not under `.claude/worktrees/` because, measured on the first real run (2027-01-01), the
+desktop app's Edit and Write tools refuse every write there from a session running in the main
+checkout ("is inside another session's worktree under this folder's .claude/worktrees"), while the
+same day a worktree under `.worktrees/` accepted both.
 
 ### 3. Decide
 
@@ -139,6 +144,10 @@ The procedures, for reference: [security](procedures/security.md), [repair](proc
 [post-release](procedures/post-release.md), [weekly](procedures/weekly.md). The agent reads the one
 for its mode; you do not carry them out.
 
+As in the workflow, a report with a line starting `Blocked:` ends the phases there: after Implement
+the verdict is `fail`, with that line as the evidence of its one finding and no `resolvedKeys`; after
+Repair there is no re-review.
+
 A missing or unreadable verdict is `fail`. `resolvedKeys` comes from the last review that was run
 (the re-review if there was one), and is empty if that review did not complete.
 
@@ -206,7 +215,15 @@ push is rejected, do not force it, and say so in the comment. Then, with or with
 ### 9. Clean up
 
 `git worktree remove <path>`, without `--force`. If it refuses, leave the worktree and say where it
-is. Then report: the `gh` login, the mode, the URL of the pull request or issue opened, the verdict,
+is.
+
+Only if the worktree was removed, in every mode but repair, and when step 6 created `<branch>` in
+this run: `git rev-parse origin/main`, then `git update-ref -d refs/heads/<branch> <that commit>`,
+which deletes the branch only if it still points at that commit, so a branch with any commit is never
+deleted. An empty one left behind would stop a rerun the same day at step 6. If it refuses, leave the
+branch and report it.
+
+Then report: the `gh` login, the mode, the URL of the pull request or issue opened, the verdict,
 and anything left for the maintainer. Also list what `git worktree list` and `git branch --list
 "maintenance/*"` show beyond this run's own, so that leftovers from crashed runs are seen; delete
 none of it.

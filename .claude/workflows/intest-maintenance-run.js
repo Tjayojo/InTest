@@ -68,9 +68,22 @@ const result = (verdictOf, summary) => ({
   summary,
 })
 
+// The line an implementer adds when it could not change the worktree at all. There is then nothing
+// to review or repair: on the first real run (2027-01-01) every write was refused, and Review, Repair
+// and Re-review still ran on an empty branch.
+const blockedLine = (text) => (typeof text === 'string' ? text.match(/^Blocked:.*$/m)?.[0] : undefined)
+
 phase('Implement')
 const report = await implement('Implement', `Carry out the procedure in ${procedure}.`)
 if (!report) return result(null, 'Addresses: none\nOut of policy: none\n\nThe implementer did not finish.')
+const blocked = blockedLine(report)
+if (blocked) {
+  return result({
+    verdict: 'fail',
+    findings: [{ file: '', problem: 'The implementer was blocked and changed nothing.', evidence: blocked }],
+    resolvedKeys: [],
+  }, report)
+}
 
 phase('Review')
 const first = await review('Review')
@@ -83,6 +96,7 @@ const repair = await implement('Repair',
   `${JSON.stringify(first.findings, null, 2)}\n\n` +
   'Fix them under your standing rules and commit. Report on the whole branch, not only this repair.')
 if (!repair) return result(first, report)
+if (blockedLine(repair)) return result(first, repair)
 
 phase('Re-review')
 return result(await review('Re-review'), repair)

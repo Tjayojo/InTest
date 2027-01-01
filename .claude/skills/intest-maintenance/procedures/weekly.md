@@ -13,8 +13,9 @@ out-of-policy fix or a suppression in this branch.
    Check `scripts/maintenance/holds.json` before taking each one.
 2. Apply the updates in `Directory.Packages.props` and sync the coupled sites.
 3. Fix advisories that have a fix within policy, including fixture ones. Where a transitive package
-   must be pinned, add both halves with the comment. For each existing transitive pin, check with
-   `dotnet nuget why` whether its parent now resolves a fixed version on its own; if so, remove it.
+   must be pinned, add both halves with the comment. Remove each existing transitive pin that is no
+   longer needed, checked as your standing rule on removing a pin says
+   (`.claude/agents/intest-maintainer.md`).
 4. Verify, with `-p:NuGetAudit=false` on restore, build and test: `dotnet restore InTest.sln
    --force`; `dotnet build InTest.sln` with no warnings; `dotnet list InTest.sln package
    --vulnerable --include-transitive --no-restore` and `--deprecated --no-restore` show nothing that

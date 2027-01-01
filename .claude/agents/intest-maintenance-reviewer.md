@@ -24,7 +24,9 @@ a comment or commit message that says it passes.
 - Run one command per shell call, as the repository's shell rules require.
 - Give every restore an isolated cache, `NUGET_PACKAGES` set on the command itself to the directory
   `scripts/maintenance/what-is-due.ps1` uses (`intest-maintenance-nuget` under the system temp
-  directory), and never read or write `~/.nuget/packages`.
+  directory), and never read or write `~/.nuget/packages`. That cache is outside the folders the
+  Read, Grep and Glob tools may read, so never open it: what a package resolves to comes from
+  `dotnet list ... --include-transitive --no-restore` and `dotnet nuget why`.
 - Run a suite that shells out to `dotnet test` under
   `env -u CLAUDECODE -u CLAUDE_CODE_ENTRYPOINT -u AI_AGENT`, and never run `InTest.Golden.Tests`.
 - Set `MSBUILDDISABLENODEREUSE=1` on every `dotnet` restore, build and test, because build nodes

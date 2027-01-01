@@ -83,6 +83,9 @@ public class MaintenanceRoutineFilesTests
     {
         var ignored = Read(".gitignore").Split('\n').Select(l => l.Trim()).ToArray();
 
+        // Whole lines, so the .claude/worktrees/ entry cannot satisfy the .worktrees/ one, which is
+        // where the routine makes its worktree.
+        ignored.ShouldContain(".worktrees/");
         ignored.ShouldContain(".claude/worktrees/");
         ignored.ShouldContain(".claude/settings.local.json");
     }

@@ -409,8 +409,8 @@ refuses to run as the owner: a pull request the owner opens is one the owner can
 A run, in order:
 
 1. Fetches, and checks the `gh` login.
-2. Makes a fresh worktree of `origin/main` under `.claude/worktrees/`. Everything it judges or edits
-   is in there; your checkout is not changed.
+2. Makes a fresh worktree of `origin/main` under `.worktrees/` (the command's step 2 says why not
+   `.claude/worktrees/`). Everything it judges or edits is in there; your checkout is not changed.
 3. Runs `scripts/maintenance/what-is-due.ps1` against the worktree, which prints `Modes`,
    `AuditStale`, `Reasons`, `SecurityFindingKeys`, `FailingMaintenancePrs` and `LatestReleaseTag`.
 4. If `AuditStale` (no completed run of `audit.yml` in 3 days), makes sure an open issue labelled
@@ -432,8 +432,9 @@ A run, in order:
    `post-release` run with no commit, opens a `maintenance:needs-you` issue instead (see "Labels").
    If anything under `.github/` changed, nothing is pushed, and any mode but `repair` opens that
    issue too.
-9. Removes the worktree, without `--force`; if git refuses, it says where the worktree is. Its
-   report lists other worktrees and `maintenance/*` branches it finds.
+9. Removes the worktree, without `--force`; if git refuses, it says where the worktree is.
+   Otherwise it also deletes the branch it created if that has no commit. Its report lists other
+   worktrees and `maintenance/*` branches it finds.
 
 #### Modes, in the order they are taken
 

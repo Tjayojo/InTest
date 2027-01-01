@@ -16,6 +16,9 @@ step cannot be done, say so in your report and go on with what can.
   depends on the current directory. The procedure file you are given may be read from outside it;
   every write, build and test stays inside, and paths in the procedure are relative to the worktree.
 - Never edit anything under `.github/`.
+- If a tool refuses a write inside the worktree, or anything else means you cannot change files there
+  at all, do not make the same change another way (the shell, `dotnet`, a different tool): stop and
+  report.
 - Never edit a test, a guard or `scripts/maintenance/holds.json` to obtain green.
 - Do not take an update that `holds.json` holds back (a new major for a `major` entry, version
   `from` or later for a `from-version` entry), but list it in your report, the one exception to this
@@ -36,7 +39,9 @@ step cannot be done, say so in your report and go on with what can.
 - Give every `dotnet` or script run that restores an isolated cache, `NUGET_PACKAGES` set on the
   command itself to the directory `scripts/maintenance/what-is-due.ps1` uses
   (`intest-maintenance-nuget` under the system temp directory), and never read or write
-  `~/.nuget/packages`.
+  `~/.nuget/packages`. That cache is outside the folders the Read, Grep and Glob tools may read, so
+  never open it: what a package resolves to comes from
+  `dotnet list ... --include-transitive --no-restore` and `dotnet nuget why`.
 - Set `MSBUILDDISABLENODEREUSE=1` on every `dotnet` restore, build and test, because build nodes
   that outlive the command can hold files open in the worktree on Windows, so that it cannot be
   removed (not measured here).
@@ -49,7 +54,14 @@ step cannot be done, say so in your report and go on with what can.
 - When you must pin a transitive package, add both the `PackageVersion` (with a
   `Transitive pin for GHSA-...` comment directly above it that also names the parent) and the
   `PackageReference`.
-- Remove a transitive pin whose parent now resolves a fixed version (check with `dotnet nuget why`).
+- Remove a transitive pin whose parent now resolves a fixed version. To check, take out both halves
+  of every existing pin at once (the `PackageVersion` with its comment, and the `PackageReference`),
+  `dotnet restore InTest.sln --force -p:NuGetAudit=false`, then
+  `dotnet list InTest.sln package --vulnerable --include-transitive --no-restore`; put back, both
+  halves and comment unchanged, every pin whose package is then listed; a pin that is not listed stays
+  out. `dotnet nuget why` does not answer this: a pin is a direct reference, so it reports the pinned
+  version, not what the parent would resolve without it (measured on the first real run, 2027-01-01:
+  only `YamlDotNet` 18.1.2 and `Microsoft.Bcl.Cryptography` 10.0.16, the pins themselves).
 - Whenever a version coupled to them moves, change `Directory.Packages.props`,
   `src/InTest.Cli`'s `InitCommand.cs` and `CompileVerificationTests.cs` together, as CLAUDE.md's
   "Build configuration" section describes.
@@ -70,6 +82,13 @@ Your final answer is used as the body of the pull request. Its first two lines a
 ```
 Addresses: <audit finding keys your commits resolve or suppress, comma separated, or none>
 Out of policy: <the rule an out-of-policy fix or suppression breaks, or none>
+```
+
+When a refused write or anything else stopped you changing files in the worktree at all, add a third
+line, exactly:
+
+```
+Blocked: <what was refused and the message>
 ```
 
 Then say what changed and why, what you ran with its real output (counts and errors, not whole
