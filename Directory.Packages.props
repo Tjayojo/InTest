@@ -80,7 +80,7 @@
     <!-- Transitive pin for GHSA-r5w3-c3gf-w53h (high): NSwag.AspNetCore, via NJsonSchema.Yaml,
          resolves YamlDotNet 16.3.0. Needs the matching PackageReference in
          samples/Inventory.Api or it has no effect. Remove both once NSwag resolves a fixed
-         version on its own (check with `dotnet nuget why`). -->
+         version on its own (.claude/agents/intest-maintainer.md says how to check). -->
     <PackageVersion Include="YamlDotNet" Version="18.1.2" />
     <!-- Transitive pin for GHSA-jhxf-6qff-p2jg (high): Microsoft.IdentityModel.Tokens, dragged in
          by Microsoft.AspNetCore.Authentication.JwtBearer (samples/Orders.Api) and by

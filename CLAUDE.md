@@ -183,8 +183,8 @@ uses is pinned by commit SHA — see CONTRIBUTING.md's dependency policy.
 - `Directory.Build.targets` makes NuGet audit findings (`NU1901`–`NU1904`) warnings where
   `IsPackable` is `false`; they stay errors in the five projects under `src/`
   (`[packable-means-shipped]`, explained in the file). The daily audit reports what is only warned
-  about. The routine around it (response times, what to do when the audit issue opens, holds) is
-  CONTRIBUTING.md's "Maintenance" section.
+  about. The routine around it (the `/intest-maintenance` command, response times, what to do when
+  the audit issue opens, holds) is CONTRIBUTING.md's "Maintenance" section.
 - The scaffold's `InTest.Runtime.MSTest` reference is **not** a hardcoded literal — `InitCommand.cs`
   interpolates `CliVersion.Current` (`[scaffold-reads-itself]`, same plan), so whatever version the
   running CLI was built as is exactly what a freshly scaffolded project references. This is the

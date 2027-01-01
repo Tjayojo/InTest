@@ -184,6 +184,9 @@ Describe 'dependency-audit-issue.ps1' {
         $a = $entries | Where-Object PackageId -EQ 'A'
         $a.State | Should -Be 'fixed-on-main-unreleased'
         $a.FirstSeen | Should -Be $firstSeen
+        # Carried from a release nobody re-checked, so no longer on main anywhere.
+        # -Be, not -BeFalse: a missing property must fail this.
+        $a.OnMainOutsideExamples | Should -Be $false
         $b = $entries | Where-Object PackageId -EQ 'B'
         $b.State | Should -Be 'open'
         $b.OnTag | Should -BeTrue

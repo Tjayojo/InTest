@@ -44,9 +44,12 @@ Failure modes the spec implies that are most likely to bite, each pinned by a te
 - **`[comment-on-new]`** — editing an issue body notifies nobody. When a finding appears that the previous run did not list, the audit adds a comment naming it.
 - **`[holds-file]`** — `scripts/maintenance/holds.json` is the one machine-readable list of what is deliberately held back. The explanations stay where they are (comments in `Directory.Packages.props` and `.github/dependabot.yml`); each entry points at its explanation.
 - **`[one-mode-per-run]`** — a scheduled run does at most one thing, chosen in the order `security`, `repair`, `post-release`, `weekly`. One writer, one PR.
-- **`[own-worktree]`** — the routine never works in the maintainer's checkout. Each run creates a fresh worktree from `origin/main` under `.claude/worktrees/` and removes it afterwards. Fresh each time, because a long-lived worktree here keeps stale line endings.
-- **`[labels-are-state]`** — the routine remembers what it has done through PR labels and a marker in the PR body, never through a local file: `maintenance:weekly`, `maintenance:security`, `maintenance:post-release`, `maintenance:out-of-policy`, `maintenance:repair-attempted`. A finding's marker is `<!-- finding:<Key> -->`.
+- **`[own-worktree]`** — the routine never works in the maintainer's checkout. Each run creates a fresh worktree from `origin/main` under `.worktrees/` and removes it afterwards. It was `.claude/worktrees/` until the first real run measured that location as unwritable (`SKILL.md` step 2). Fresh each time, because a long-lived worktree here keeps stale line endings.
+- **`[labels-are-state]`** — the routine remembers what it has done through PR labels and a marker in the PR body, never through a local file: `maintenance:weekly`, `maintenance:security`, `maintenance:post-release`, `maintenance:out-of-policy`, `maintenance:repair-attempted`, and, on an issue, `maintenance:needs-you`. A finding's marker is `<!-- finding:<Key> -->`; a mode's, on a needs-you issue, is `<!-- mode:<mode> -->`.
+- **`[needs-you]`** — a run that has nothing to open (a security run with no commit or no key its reviewer verified as resolved; a weekly or post-release run with no commit; any of these whose change touched `.github/`) opens a `maintenance:needs-you` issue carrying those markers, so the maintainer hears of it and the mode is not due again every day. An open one answers its findings or the post-release follow-up; a weekly one counts as that week's attempt. The markers on a security PR or issue never come from the implementer: a PR's are the reviewer's `resolvedKeys` among the keys given.
 - **`[reviewer-on-sonnet]`** — both agents are pinned to Sonnet. The reviewer's independence comes from what it is given (the diff, not the summary), not from a larger model. This is the planner's call and is cheap to change.
+- **`[workflow-name]`** — the saved workflow is `intest-maintenance-run`, because a saved workflow is also run as `/<name>` and the command already owns `/intest-maintenance`.
+- **`[judge-the-worktree]`** — the routine's own files (skill, procedures, agents, workflow, scripts) come from the checkout the command runs in, so that the skill and its procedure are never two versions; everything it judges or edits comes from a fresh worktree of `origin/main`, because that checkout may be behind or on another branch.
 
 ## File Structure
 
@@ -66,7 +69,7 @@ Failure modes the spec implies that are most likely to bite, each pinned by a te
 | `tests/InTest.Architecture.Tests/AuditSeverityTests.cs`, `HoldsFileTests.cs`, `MaintenanceRoutineFilesTests.cs` (create) | Guards on the three things that can rot silently. |
 | `.claude/agents/intest-maintainer.md`, `intest-maintenance-reviewer.md` (create) | The two agents. |
 | `.claude/skills/intest-maintenance/SKILL.md`, `procedures/*.md` (create) | The slash-command entry point and one procedure per mode. |
-| `.claude/workflows/intest-maintenance.js` (create) | Implement, review, one repair, re-review. |
+| `.claude/workflows/intest-maintenance-run.js` (create) | Implement, review, one repair, re-review. |
 | `CONTRIBUTING.md`, `CLAUDE.md`, `.gitignore` (modify) | The written routine; pointers; keep `.claude/worktrees/` untracked. |
 
 The work lands as **two pull requests**. Tasks 1–6 are detection and noise reduction, useful on their own. Tasks 7–10 are the scheduled routine, which depends on the issue format and holds file from the first.
@@ -383,19 +386,19 @@ It 'reports a stale audit when it has never run'                  { $null → $t
 **Files:**
 - Create: `.claude/agents/intest-maintainer.md`, `.claude/agents/intest-maintenance-reviewer.md`
 - Create: `.claude/skills/intest-maintenance/SKILL.md`, and `procedures/weekly.md`, `security.md`, `post-release.md`, `repair.md` beside it
-- Create: `.claude/workflows/intest-maintenance.js`
+- Create: `.claude/workflows/intest-maintenance-run.js`
 - Modify: `.gitignore`
 - Test: `tests/InTest.Architecture.Tests/MaintenanceRoutineFilesTests.cs`
 
 **Interfaces:**
 - Consumes: `what-is-due.ps1`; the labels and finding marker from `[labels-are-state]`.
-- Produces: the slash command `/intest-maintenance [--dry-run] [--mode <security|repair|post-release|weekly>]`; the workflow `intest-maintenance`, taking `{ mode, worktree, branch, findingKeys }` and returning `{ mode, branch, verdict: 'pass' | 'fail', findings: [{ file, problem, evidence }], summary }`.
+- Produces: the slash command `/intest-maintenance [--dry-run] [--mode <security|repair|post-release|weekly>]`; the workflow `intest-maintenance-run`, taking `{ mode, worktree, branch, findingKeys }` and returning `{ mode, branch, verdict: 'pass' | 'fail', findings: [{ file, problem, evidence }], summary }`.
 
 - [ ] **Step 1: Write the failing tests** in `MaintenanceRoutineFilesTests.cs`:
 
 ```csharp
 [TestMethod] public void BothAgentsArePinnedToSonnet()          // frontmatter has "model: sonnet"
-[TestMethod] public void TheReviewerCannotWrite()               // its "tools:" line names neither Edit nor Write
+[TestMethod] public void TheReviewerHasNoEditOrWriteTool()      // its "tools:" line names neither Edit nor Write
 [TestMethod] public void EveryModeTheCommandAcceptsHasAProcedure() // the four procedure files exist
 [TestMethod] public void WorktreesAndLocalSettingsStayUntracked()  // .gitignore lists .claude/worktrees/ and .claude/settings.local.json
 ```
@@ -415,7 +418,7 @@ It 'reports a stale audit when it has never run'                  { $null → $t
   2. If `AuditStale`, make sure one open issue labelled `maintenance:audit-stale` exists.
   3. Take the first mode (or `--mode`). None → say "nothing due" and stop, having started no agent.
   4. Per `[own-worktree]`: `git worktree add .claude/worktrees/maintenance-<mode>-<yyyyMMdd> -b maintenance/<mode>-<yyyy-MM-dd> origin/main`. For `repair`, add the worktree on the failing PR's branch instead.
-  5. Launch the `intest-maintenance` workflow with the mode, worktree, branch and finding keys. This file is what authorises launching it. If a workflow cannot be launched, run the same four phases in sequence with the two agents, and say in the PR body that the fallback was used.
+  5. Launch the `intest-maintenance-run` workflow with the mode, worktree, branch and finding keys. This file is what authorises launching it. If a workflow cannot be launched, run the same four phases in sequence with the two agents, and say in the PR body that the fallback was used.
   6. Push the branch and open the pull request from the repository's template, labelled `maintenance:<mode>`, with a `<!-- finding:<Key> -->` line for each finding it addresses. `verdict: pass` → an ordinary PR. `verdict: fail` → a **draft** PR whose body leads with the reviewer's findings. A PR carrying an out-of-policy fix or a suppression also gets `maintenance:out-of-policy` and is always separate from the weekly PR. For `repair`, push to the existing PR, add `maintenance:repair-attempted`, and comment the diagnosis.
   7. `git worktree remove` the worktree. Never merge. Never change the checkout the command was started from.
 
@@ -431,7 +434,8 @@ This task is run by the orchestrator with the maintainer present, not by a subag
 
 - [ ] **Step 1: Dry run.** `/intest-maintenance --dry-run`. Expected: the `what-is-due` JSON and no agent started.
 
-- [ ] **Step 2: A real attended run.** Put an uncommitted scratch file in the main checkout first. Run `/intest-maintenance --mode weekly` (Dependabot's open servicing PR means there is something to take). Expected: a PR labelled `maintenance:weekly` from a `maintenance/weekly-…` branch; the reviewer's verdict in its body; the scratch file and the main checkout untouched (Review Focus 5); the worktree removed. Read the PR as a maintainer would. This first PR is the routine's acceptance test.
+- [x] **Step 2: A real attended run.** Put an uncommitted scratch file in the main checkout first. Run `/intest-maintenance --mode weekly` (Dependabot's open servicing PR means there is something to take). Expected: a PR labelled `maintenance:weekly` from a `maintenance/weekly-…` branch; the reviewer's verdict in its body; the scratch file and the main checkout untouched (Review Focus 5); the worktree removed. Read the PR as a maintainer would. This first PR is the routine's acceptance test.
+  Measured 2027-01-01, two runs: the first had every edit refused under `.claude/worktrees/` (issue 68); the second opened pull request 69 after one repair, and its clean-up refused on rewritten line endings, and the worktree was removed by hand after restoring them. The untracked scratch file in the maintainer's checkout was untouched in both runs (`git status --porcelain --branch` there after each: same branch, only that file untracked).
 
 - [ ] **Step 3: Schedule it.** Create a daily scheduled task on this machine that runs `/intest-maintenance` in `D:\TestGen`. Trigger it once by hand from the scheduler and do not touch the machine while it runs.
 

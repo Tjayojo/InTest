@@ -288,6 +288,11 @@ update (the evidence is at the top of the block; `HoldsFileTests` enforces it).
 `scripts/maintenance/holds.json` is the machine-readable list of what is held and what lifts each
 hold, read by the quarterly review under "Maintenance" below. A new ignore needs its entry there.
 
+**Under the scheduled routine** ("Maintenance" below), Dependabot's NuGet pull requests are inputs to
+the weekly pull request: leave them for Dependabot to close once `main` carries their versions. Its
+GitHub Actions pull requests are still yours to approve, because the routine never touches
+`.github/`.
+
 **What Dependabot enforces mechanically:** a version bump proposal against
 `Directory.Packages.props`, nothing more. For `github-actions`, it keeps an action pinned to a
 commit SHA (it does not rewrite the pin to a mutable tag) and updates the trailing `# vX.Y.Z`
@@ -386,10 +391,151 @@ authority for scaffold pins, and it also reports everything the build only warns
 A deprecation has no publication date, so its 30 days start when the audit first saw it. A shipped
 deprecation that names no replacement is listed with no deadline.
 
-"Next weekly PR" means one consolidated update PR. The scheduled routine that will prepare it (and
-the fixes above) does not exist yet; until it does, the maintainer opens that PR by hand.
+"Next weekly PR" means one consolidated update PR. The scheduled routine below prepares it, and the
+fixes above.
+
+### The scheduled routine
+
+The repair half is a Claude Code command, `/intest-maintenance`
+(`.claude/skills/intest-maintenance/SKILL.md`, with one procedure per mode beside it), which you
+schedule on your own machine. A run does at most one thing and ends at a pull request, or at an
+issue when it has nothing to open. It never
+merges, approves, tags or publishes, never pushes to `main` or force-pushes, and never edits
+`.github/`.
+
+It needs `gh` logged in as an account with push access that is **not** the repository owner, and it
+refuses to run as the owner: a pull request the owner opens is one the owner cannot review.
+
+A run, in order:
+
+1. Fetches, and checks the `gh` login.
+2. Makes a fresh worktree of `origin/main` under `.worktrees/` (the command's step 2 says why not
+   `.claude/worktrees/`). Everything it judges or edits is in there; your checkout is not changed.
+3. Runs `scripts/maintenance/what-is-due.ps1` against the worktree, which prints `Modes`,
+   `AuditStale`, `Reasons`, `SecurityFindingKeys`, `FailingMaintenancePrs` and `LatestReleaseTag`.
+4. If `AuditStale` (no completed run of `audit.yml` in 3 days), makes sure an open issue labelled
+   `maintenance:audit-stale` exists.
+5. Takes the first mode that is due. With none, it stops without starting an agent.
+6. Creates the branch `maintenance/<mode>-<yyyy-MM-dd>`; if the dated branch already exists, it
+   stops and says so. For `repair` it works from the pull request's own branch, and only a
+   `maintenance/*` branch of this repository, and labels the pull request
+   `maintenance:repair-attempted` before any agent starts.
+7. Launches the saved workflow `intest-maintenance-run`: an implementer agent, then a reviewer agent
+   that is not told what the implementer says it did, then at most one repair and a re-review. If
+   the workflow cannot be launched, the command runs the same phases itself and says so in the pull
+   request. The reviewer fails a change for what it made worse, or left undone although policy had
+   an answer, never for a finding already on `origin/main` that policy has no answer for. In
+   `security` it also says which finding keys are resolved, and only those are marked in the pull
+   request.
+8. Pushes and opens the pull request. A failed review makes it a **draft** that leads with the
+   reviewer's findings. A `security` run with no commit or no resolved key, and a `weekly` or
+   `post-release` run with no commit, opens a `maintenance:needs-you` issue instead (see "Labels").
+   If anything under `.github/` changed, nothing is pushed, and any mode but `repair` opens that
+   issue too.
+9. Removes the worktree, without `--force`, after restoring changes that are line endings only (the
+   command's step 9 says why); if git refuses, it says where the worktree is.
+   Otherwise it also deletes the branch it created if that has no commit. Its report lists other
+   worktrees and `maintenance/*` branches it finds.
+
+#### Modes, in the order they are taken
+
+| Mode | Due when | What it does |
+|---|---|---|
+| `security` | the audit issue lists a shipped finding on `main`, outside `examples/`, that no security pull request and no open needs-you issue has answered | one pull request with the fixes that are within policy; an out-of-policy fix or a suppression is always a pull request of its own |
+| `repair` | an open `maintenance:*` pull request has a failing check and no `maintenance:repair-attempted` | one attempt, pushed to that pull request (which goes back to draft if the review fails), with a comment giving the diagnosis |
+| `post-release` | the latest release is installable from nuget.org and newer than what `examples/` pin, and no post-release pull request or needs-you issue is open | moves the examples, `PackageValidationBaselineVersion` and the prose naming the release |
+| `weekly` | no weekly pull request or needs-you issue was created since the last Monday 12:00 UTC, and something is outdated within policy or a fixture finding is on `main` outside `examples/` | one consolidated update pull request |
+
+A deprecation that names no replacement is only listed: it makes neither `security` nor `weekly` due.
+A finding that is on `main` only under `examples/` makes neither due: the examples pin the published
+release, so a release and the post-release pull request fix it.
+
+#### Labels
+
+| Label | Meaning |
+|---|---|
+| `maintenance:weekly` | the week's update pull request; one in any state counts as this week's |
+| `maintenance:security` | a security fix; each `<!-- finding:<Key> -->` line in its body marks that finding as answered |
+| `maintenance:post-release` | the follow-up to a release |
+| `maintenance:out-of-policy` | the change breaks a rule of the dependency policy or a hold, or adds an advisory suppression; approving it is your decision |
+| `maintenance:repair-attempted` | the routine has had its one attempt and will not try again while the label is there |
+| `maintenance:audit-stale` | an issue, not a pull request: the daily audit has stopped running. Check that `audit.yml` is enabled, and close the issue yourself; the routine does not |
+| `maintenance:needs-you` | an issue: a run had nothing it could open a pull request with. Read it, act on it, and close it to let the routine try again (a `weekly` attempt still counts for its week, so the next one is after Monday 12:00 UTC). While it is open, its findings or the post-release follow-up are not taken again |
+
+#### Running, scheduling and stopping it
+
+In a Claude Code session in the repository:
+
+- `/intest-maintenance` does what the scheduled run does.
+- `/intest-maintenance --mode <security|repair|post-release|weekly>` takes that mode instead of the
+  first one due.
+- `/intest-maintenance --dry-run` prints what is due and stops: no agent, no branch, nothing written
+  to GitHub. It still fetches, makes and removes the worktree and restores into a temporary package
+  cache, and it still refuses to run as the owner.
+
+**Before you schedule it**, the repository owner must add a required reviewer on the
+`nuget-release` environment (repository Settings, Environments), so that a tag push waits for an
+approval before anything is published. Measured 2027-01-01 with
+`gh api repos/<owner>/<repo>/environments/nuget-release`: `protection_rules` was empty.
+`release.yml` publishes on a version tag push, and the routine's login can push tags. Every ban in
+the routine's files is prompt text; this environment rule is the control that does not depend on the
+routine behaving.
+
+Then, to schedule it, create a daily scheduled task in the Claude desktop app that runs
+`/intest-maintenance` in the repository's folder. That is the intended scheduler; an unattended run
+through it is in the "not proven" list below. It runs only while your machine is on; it decides
+from the state it finds, so a missed day costs a day. To stop it, disable or delete that task. The
+daily audit runs in GitHub Actions and carries on regardless.
+
+Keep the checkout it runs in on an up-to-date `main` (see "Known limits"), and after pulling a change
+to the routine, start a new session: an open one may not see new skill or agent files.
+
+#### What you do
+
+- **Each week:** review, approve and merge the weekly pull request. Its body lists the majors not
+  taken, what is held back, and any Dependabot GitHub Actions pull requests; approve and merge those
+  too.
+- **A security or out-of-policy pull request:** merge or close it; if you merge it, release within
+  the times above.
+- **A release:** cut it as under "Branching and how a release is cut" below. Once it is installable,
+  the routine prepares the post-release pull request; review and merge that.
+- **A `maintenance:needs-you` issue:** see "Labels" above.
+
+#### What has been proven
+
+Two real runs in weekly mode, both on 2027-01-01 (UTC), each in a fresh session the maintainer
+started. In both, the command loaded by name, the workflow `intest-maintenance-run` launched by name
+and the agents were found.
+
+- **First run:** every edit was refused, because the worktree was then under `.claude/worktrees/`.
+  The verdict was `fail`, no pull request was opened, issue 68 (`maintenance:needs-you`) was, and the
+  worktree was removed. Fixed by moving the worktree to `.worktrees/`.
+- **Second run:** no fallback and no permission denial. Implement, then a review that failed
+  (`THIRD-PARTY-NOTICES.md` still named the old version), a repair, and a re-review that passed. The
+  agents' Edit calls inside `.worktrees/` worked. It pushed `maintenance/weekly-2026-12-31` and opened
+  pull request 69, labelled `maintenance:weekly`, not a draft, two files changed, no local path in its
+  body or commit messages. The workflow took about 12.5 minutes. Clean-up failed: the re-review's
+  build had rewritten the line endings of `samples/Catalog.Api/Catalog.Api.json` and
+  `samples/Orders.Api/Orders.Api.json`, and `git worktree remove` refused. The command's step 9 now
+  restores a change that is line endings only; that was measured by hand on the same worktree.
+
+**Not proven:**
+
+- the `security`, `post-release` and `repair` modes;
+- a `maintenance:needs-you` issue for `security`;
+- a draft pull request on a `fail` verdict;
+- the `.github/` stop;
+- an unattended scheduled run, and whether it meets a permission prompt;
+- the Write tool inside `.worktrees/` from an agent;
+- the line-endings clean-up inside the routine itself (measured by hand only);
+- the blocked-run short-circuit and the empty-branch delete (no run has exercised either).
 
 ### When the audit issue opens
+
+The routine prepares most of the fixes (a shipped finding under `security`, a fixture one in the
+weekly PR), but not a `fixed-on-main-unreleased` row, which needs your release, a finding that is on
+`main` only under `examples/`, which needs a release too, or a deprecation that names no
+replacement, which is only listed. If it is not running, do it by hand:
 
 1. Read each row's `Class`, `State` and `Release by`.
 2. `fixed-on-main-unreleased` needs no code change, only a release.
@@ -414,13 +560,15 @@ their project (`[patch-release-rule]` in the design).
 On the first day of January, April, July and October the same workflow opens a checklist issue
 labelled `held-back-review`: each entry in `scripts/maintenance/holds.json`, newer major versions,
 the SDK pin, the transitive security pins, and settings only a person can check. Tick each box. Run
-it on demand with `gh workflow run audit.yml -f job=held-back-review`. One of its boxes asks about
-the scheduled routine; there is none to check yet.
+it on demand with `gh workflow run audit.yml -f job=held-back-review`. One of its boxes asks whether
+the scheduled routine ran this week: a quiet run leaves nothing on GitHub, so look at the scheduled
+task's own run history.
 
 **A schedule can stop without anything turning red.** GitHub disables a scheduled workflow after 60
-days without repository activity (from GitHub's documentation, not measured here). Nothing watches
-for that yet, so check that the workflow is enabled and has run recently if the repository has been
-quiet.
+days without repository activity (from GitHub's documentation, not measured here). The routine's
+`AuditStale` check opens a `maintenance:audit-stale` issue for that, but only when the routine itself
+runs, so if it is not scheduled, or the machine has been off, check that the workflow is enabled and
+has run recently.
 
 ### Testing the scripts
 
@@ -445,9 +593,34 @@ step loudly if they do not. They have been run locally on Pester 5.9.2 and 6.3.0
 - If a release is deleted for good while its findings are listed and no release is left to audit,
   those carried findings keep the issue open until someone closes it by hand. An older release, if
   there is one, becomes "latest" and is audited instead, with nothing carried over.
-- The writing `gh` calls (create, comment, edit, close) are covered by tests against a stub `gh`. As
-  of 2026-12-31 they had not yet run against GitHub, and the workflow itself had not run; their first
-  real run is the first scheduled or manual run on `main`.
+- `audit.yml` was run once by hand on `main` on 2026-12-31 (21:02 UTC): the run succeeded, audited
+  `main` and the `1.0.0` tag, and reported `Action: none`, `Entries: 0`; no `dependency-audit` issue
+  exists. The code that creates, updates, comments on and closes that issue has still only run
+  against a stubbed `gh`, because there was nothing to report.
+- The routine takes its own files (the skill, procedures, agents, workflow and scripts) from the
+  checkout the command runs in, not from the worktree. A checkout left on an old branch runs an old
+  routine, and an uncommitted local edit to one of those files runs unattended.
+- The routine does not check the licence of a version it takes: the pull request leaves that template
+  box open and says so, and you check it (the second real run did exactly this).
+- A run started from a session of the desktop app cannot write under `.claude/worktrees/`, which is
+  why the routine's worktree is under `.worktrees/` (step 2 of
+  `.claude/skills/intest-maintenance/SKILL.md`).
+- A declined (closed, unmerged) security pull request is not reopened. That is by design: closing it
+  is your answer to that finding. A declined post-release pull request **is** proposed again by the
+  next run, because nothing marks it as declined.
+- Any security pull request carrying a finding's marker answers it, a failed-review draft or a merged
+  one included: `security` does not retry a failed draft, and does not raise the same key again after
+  a regression.
+- The weekly run takes every advisory fix that is within policy, so it may take one that you declined
+  as a security pull request.
+- If `gh pr create` fails after the push, the remote branch is left, and a run on a later day starts
+  again on a new one.
+- The design says the audit issue keeps listing a suppressed advisory "marked suppressed". The issue
+  has no such mark, and whether `dotnet list package --vulnerable` still lists an advisory under
+  `NuGetAuditSuppress` has not been measured. No suppression exists today.
+- A hold with a `from` version can hide an in-policy update between the current version and `from`
+  (the `shortcut:` comment in `scripts/maintenance/Maintenance.psm1`).
+- `AuditStale` counts any completed run of `audit.yml`, including a failed one and the quarterly job.
 
 ## Scope requests
 
@@ -668,6 +841,8 @@ it.
    currency is this human step, same shape as step 10 below's README bump. See Publishing
    checklist item 11 and `Directory.Build.props`'s own `[package-validation-baseline]` comment for
    the full reasoning, including the newly-added-package trap and its per-project-override remedy.
+   The scheduled routine's post-release pull request makes this bump ("Maintenance" above); if the
+   routine is not running, make it by hand.
 
 **Closed by the `0.1.0-preview.1` tag push:** both `pack.yml` and `release.yml` have now
 completed real runs on GitHub Actions — trigger firing, matrix fan-out, cross-job artifact

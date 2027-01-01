@@ -124,6 +124,8 @@ foreach ($old in $carried) {
     }
     else {
         $old.OnMain = $false
+        # -Force: an entry from an older marker does not have the property yet.
+        $old | Add-Member -Force -NotePropertyName OnMainOutsideExamples -NotePropertyValue $false
         $old.State = 'fixed-on-main-unreleased'
         $entries += $old
     }

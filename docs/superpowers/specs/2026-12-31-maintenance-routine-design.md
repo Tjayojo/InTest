@@ -1,7 +1,9 @@
 # InTest maintenance routine — design
 
 **Status:** approved; implemented by `docs/superpowers/plans/2026-12-31-maintenance-routine.md`.
-Its Phase 1 (detection and reporting) is built; Phase 2 (the scheduled routine) is not yet.
+Phase 1 (detection and reporting) and Phase 2 (the scheduled routine) are implemented. Still
+unproven: a run that opens a pull request, the workflow launching, and an unattended scheduled run
+(`CONTRIBUTING.md`'s "Maintenance" holds the current state).
 
 ## Intent
 
@@ -152,7 +154,9 @@ everywhere — is what turned two fixture advisories into a four-week outage of 
 A scheduled Claude run on the maintainer's own machine, using the `Dexom-GH` GitHub login that
 machine already has. That is the arrangement the `1.0.0` release used: the account can push and
 open a PR, cannot approve or merge its own, and so every PR it opens is one the owner account can
-review. No new credential or repository secret is introduced.
+review. No new credential or repository secret is introduced. The command refuses to run when the
+active login is the repository owner. It judges and edits only a fresh worktree of `origin/main`,
+while its own files (skill, procedures, agents, workflow, scripts) come from the checkout it runs in.
 
 The run only happens while that machine is on. Detection does not depend on it (`[daily-audit]`
 runs in GitHub Actions), and the run is written to catch up: it decides what to do from the state
@@ -161,8 +165,10 @@ it finds, not from the day it expected to run on, so a missed day costs a day an
 It runs daily and does nothing unless one of these is true:
 
 - a week's updates are due: Dependabot's Monday run has happened and no update PR from this
-  routine has been opened since;
-- the `[daily-audit]` issue is open with a **shipped** finding that has no open PR addressing it;
+  routine has been opened since, nor a weekly needs-you issue this week;
+- the `[daily-audit]` issue is open with a **shipped** finding, on `main` outside `examples/`, that
+  no security PR, open or closed, and no open needs-you issue addresses (a deprecation with no
+  supported replacement is only listed and does not count);
 - a release needs its follow-up (`[post-release-pr]`).
 
 When it acts, it produces **one consolidated PR**, never several:
@@ -173,10 +179,12 @@ When it acts, it produces **one consolidated PR**, never several:
 3. Fix advisories. Where a transitive package must be pinned, add both the `PackageVersion` and
    the `PackageReference`, with a comment naming the advisory and the parent that drags it in.
    Remove any existing transitive pin whose parent now resolves a fixed version on its own.
-4. Verify: forced restore, build with no warnings, no vulnerable or deprecated package, the five
-   fast suites. The Golden suite is left to CI on the PR.
-5. Check that committed fixtures did not drift (`samples/*.json`); revert a bump that changes one
-   and say so.
+4. Verify: forced restore, build with no warnings, no vulnerable or deprecated package left that has
+   a fix within policy and none newly introduced, the five fast suites. The Golden suite is left to
+   CI on the PR.
+5. Check that committed fixtures did not drift (`samples/*.json`); revert a bump that changes one's
+   content (a line-ending rewrite does not count; `.claude/agents/intest-maintainer.md` says how to
+   tell) and say so.
 6. Add a changelog entry when a shipped package's dependency floor moves.
 7. Open the PR from the repository's template, with what was run and what was not.
 
@@ -208,7 +216,10 @@ outage this design exists to prevent.
   suppressed, so nothing is silenced: the build stops failing, the report does not stop.
 
 Because both arrive as PRs, neither happens without the maintainer's approval. The run opens each
-once and does not act again on the same finding until something about it changes.
+once and does not act again on the same finding until something about it changes (as built, the
+finding's key is only the advisory and the package, so nothing about it changes that). A run with
+nothing to open leaves a `maintenance:needs-you` issue instead, and does not act on that finding
+again while the issue is open.
 
 ### `[post-release-pr]` — the follow-up every release needs
 
@@ -233,10 +244,13 @@ prompt. (`skills/` at the repository root is for adopters and is not where these
   the implementer's account of what it did, and reports whether the change does what the routine
   requires. A reviewer handed a summary checks whether the summary's edits landed; one handed the
   artifact checks whether the change works. Dependabot's malformed #59 is the kind of fix this
-  exists to stop before a PR is opened.
-- **A saved Claude workflow** that fixes the order: decide what is due, implement, review, allow
-  the implementer one repair if the review finds something, then open the PR. A single prompt would
-  have to remember to review its own work; a workflow cannot skip the step.
+  exists to stop before a PR is opened. It also says which findings the change resolved; only those
+  are marked as answered.
+- **A saved Claude workflow**, `intest-maintenance-run`, that fixes the order: implement, review,
+  allow the implementer one repair if the review finds something, review again. The command decides
+  what is due before it and opens the PR after it. It is not named after the command because a saved
+  workflow is also run as `/<name>`. A single prompt would have to remember to review its own work;
+  a workflow cannot skip the step.
 
 **One writer at a time.** Only the implementer changes files, and the reviewer runs after it, never
 beside it. Concurrent writers in one checkout have duplicated edits and broken the build here
