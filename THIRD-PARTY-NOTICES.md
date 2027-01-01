@@ -40,7 +40,7 @@ every install of the tool.
 
 > © Microsoft Corporation. All rights reserved.
 
-### System.CommandLine 2.0.14 (MIT)
+### System.CommandLine 2.0.16 (MIT)
 
 > © Microsoft Corporation. All rights reserved.
 
